@@ -1,8 +1,9 @@
 """ReturnGuard API: đọc hóa đơn -> tra chính sách đổi trả -> tính hạn -> nhắc nhở."""
-import base64, json, os, sqlite3
+import json, os, sqlite3, time
 from datetime import date, datetime, timedelta
 
-from anthropic import Anthropic
+from google import genai
+from google.genai import errors, types
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,8 +11,26 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 load_dotenv()
-client = Anthropic()  # đọc ANTHROPIC_API_KEY từ môi trường
-MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
+if not os.getenv("GEMINI_API_KEY"):
+    raise RuntimeError("Thiếu GEMINI_API_KEY. Tạo file backend/.env và điền key lấy từ Google AI Studio.")
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+FALLBACKS = [m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "").split(",") if m.strip()]
+
+
+def generate(contents, config=None):
+    """Gọi Gemini, tự thử lại khi quá tải (429/500/503), rồi thử model dự phòng nếu có."""
+    last = None
+    for model in [MODEL, *FALLBACKS]:
+        for delay in (0, 2, 5, 10):
+            time.sleep(delay)
+            try:
+                return client.models.generate_content(model=model, contents=contents, config=config)
+            except errors.APIError as e:
+                last = e
+                if e.code not in (429, 500, 503):
+                    raise
+    raise last
 DB = os.getenv("DB_PATH", "returnguard.db")
 POLICY_TTL_DAYS = 30  # sau số ngày này, chính sách được tra lại
 
@@ -42,10 +61,6 @@ def parse_json(text: str) -> dict:
     return json.loads(text[a:b + 1])
 
 
-def text_of(resp) -> str:
-    return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
-
-
 # ---------- 1. Đọc hóa đơn ----------
 SCAN_PROMPT = """Đọc ảnh hóa đơn này. Chỉ trả về JSON, không giải thích, theo mẫu:
 {"store": "tên cửa hàng như in trên hóa đơn hoặc null",
@@ -58,19 +73,17 @@ Không đoán: nếu không đọc được trường nào thì để null. Ngà
 
 
 @app.post("/api/scan")
-async def scan(file: UploadFile = File(...)):
+def scan(file: UploadFile = File(...)):
     if file.content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
         raise HTTPException(415, "Chỉ hỗ trợ ảnh JPG, PNG, WebP hoặc GIF.")
-    data = await file.read()
+    data = file.file.read()
     if len(data) > 5_000_000:
         raise HTTPException(413, "Ảnh quá lớn (tối đa 5 MB).")
     try:
-        resp = client.messages.create(model=MODEL, max_tokens=1500, messages=[{
-            "role": "user", "content": [
-                {"type": "image", "source": {"type": "base64", "media_type": file.content_type,
-                                             "data": base64.b64encode(data).decode()}},
-                {"type": "text", "text": SCAN_PROMPT}]}])
-        return parse_json(text_of(resp))
+        resp = generate(
+            contents=[types.Part.from_bytes(data=data, mime_type=file.content_type), SCAN_PROMPT],
+            config=types.GenerateContentConfig(response_mime_type="application/json"))
+        return parse_json(resp.text or "")
     except Exception as e:
         raise HTTPException(502, f"Không đọc được hóa đơn: {e}")
 
@@ -102,15 +115,20 @@ def lookup_policy(store: str, country: str, items: list) -> dict:
             cached["verified_at"] = row["verified_at"][:10]
             return cached
     cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
-    resp = client.messages.create(
-        model=MODEL, max_tokens=2500,
-        tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 4}],
-        messages=[{"role": "user", "content": POLICY_PROMPT.format(
-            store=store, country=country or "không rõ", cats=cats)}])
+    resp = generate(
+        contents=POLICY_PROMPT.format(store=store, country=country or "không rõ", cats=cats),
+        config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]))
     try:
-        policy = parse_json(text_of(resp))
+        policy = parse_json(resp.text or "")
     except Exception:
         policy = {"default_days": None, "exceptions": [], "confidence": "low", "source_url": None}
+    # Nếu Gemini không thực sự tìm trên web (không có nguồn grounding) thì không tin kết quả
+    try:
+        grounded = bool(resp.candidates[0].grounding_metadata.grounding_chunks)
+    except Exception:
+        grounded = False
+    if not grounded:
+        policy["confidence"] = "low"
     now = datetime.utcnow().isoformat()
     with db() as c:
         c.execute("INSERT OR REPLACE INTO policy_cache VALUES(?,?,?)", (key, json.dumps(policy), now))
