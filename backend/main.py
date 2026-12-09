@@ -1,25 +1,27 @@
-"""ReturnGuard API: đọc hóa đơn -> tra chính sách đổi trả -> tính hạn -> nhắc nhở."""
+"""ReturnGuard API: read receipt -> look up return policy -> compute deadline -> remind."""
 import json, os, sqlite3, time
 from datetime import date, datetime, timedelta
 
-from google import genai
-from google.genai import errors, types
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from google import genai
+from google.genai import errors, types
 from pydantic import BaseModel
 
 load_dotenv()
 if not os.getenv("GEMINI_API_KEY"):
-    raise RuntimeError("Thiếu GEMINI_API_KEY. Tạo file backend/.env và điền key lấy từ Google AI Studio.")
+    raise RuntimeError("Missing GEMINI_API_KEY. Create backend/.env and add a key from Google AI Studio.")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 FALLBACKS = [m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "").split(",") if m.strip()]
+DB = os.getenv("DB_PATH", "returnguard.db")
+POLICY_TTL_DAYS = 30  # re-check a store's policy after this many days
 
 
 def generate(contents, config=None):
-    """Gọi Gemini, tự thử lại khi quá tải (429/500/503), rồi thử model dự phòng nếu có."""
+    """Call Gemini, retrying on overload (429/500/503), then trying fallback models if set."""
     last = None
     for model in [MODEL, *FALLBACKS]:
         for delay in (0, 2, 5, 10):
@@ -28,11 +30,10 @@ def generate(contents, config=None):
                 return client.models.generate_content(model=model, contents=contents, config=config)
             except errors.APIError as e:
                 last = e
-                if e.code not in (429, 500, 503):
+                if e.code not in (500, 503):
                     raise
     raise last
-DB = os.getenv("DB_PATH", "returnguard.db")
-POLICY_TTL_DAYS = 30  # sau số ngày này, chính sách được tra lại
+
 
 app = FastAPI(title="ReturnGuard")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
@@ -57,51 +58,52 @@ with db() as c:
 def parse_json(text: str) -> dict:
     a, b = text.find("{"), text.rfind("}")
     if a < 0 or b < 0:
-        raise ValueError("Không có JSON trong phản hồi")
+        raise ValueError("No JSON found in the response")
     return json.loads(text[a:b + 1])
 
 
-# ---------- 1. Đọc hóa đơn ----------
-SCAN_PROMPT = """Đọc ảnh hóa đơn này. Chỉ trả về JSON, không giải thích, theo mẫu:
-{"store": "tên cửa hàng như in trên hóa đơn hoặc null",
- "country": "mã quốc gia ISO 2 chữ cái, suy từ địa chỉ/tiền tệ/ngôn ngữ, hoặc null",
- "purchase_date": "YYYY-MM-DD hoặc null",
- "date_ambiguous": true nếu ngày có thể hiểu theo cả dd/mm và mm/dd,
- "total": số hoặc null, "currency": "USD/VND/... hoặc null",
+# ---------- 1. Read the receipt ----------
+SCAN_PROMPT = """Read this receipt image. Return JSON only, no explanation, in this shape:
+{"store": "store name as printed on the receipt, or null",
+ "country": "ISO 2-letter country code inferred from address/currency/language, or null",
+ "purchase_date": "YYYY-MM-DD or null",
+ "date_ambiguous": true if the date could be read as both dd/mm and mm/dd,
+ "total": number or null, "currency": "USD/CAD/EUR/... or null",
  "items": [{"name": "...", "category": "electronics|appliance|clothing|grocery|software|furniture|beauty|other"}]}
-Không đoán: nếu không đọc được trường nào thì để null. Ngày mua là ngày giao dịch, không phải ngày in lại hoặc ngày hết hạn thẻ."""
+Do not guess: if a field cannot be read, use null. The purchase date is the transaction date,
+not a reprint date or a card expiry date. Use the country to decide date order when possible."""
 
 
 @app.post("/api/scan")
 def scan(file: UploadFile = File(...)):
     if file.content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
-        raise HTTPException(415, "Chỉ hỗ trợ ảnh JPG, PNG, WebP hoặc GIF.")
+        raise HTTPException(415, "Only JPG, PNG, WebP or GIF images are supported.")
     data = file.file.read()
     if len(data) > 5_000_000:
-        raise HTTPException(413, "Ảnh quá lớn (tối đa 5 MB).")
+        raise HTTPException(413, "Image is too large (max 5 MB).")
     try:
         resp = generate(
             contents=[types.Part.from_bytes(data=data, mime_type=file.content_type), SCAN_PROMPT],
             config=types.GenerateContentConfig(response_mime_type="application/json"))
         return parse_json(resp.text or "")
     except Exception as e:
-        raise HTTPException(502, f"Không đọc được hóa đơn: {e}")
+        raise HTTPException(502, f"Could not read the receipt: {e}")
 
 
-# ---------- 2. Tra chính sách đổi trả (nguồn chính thức, có cache) ----------
-POLICY_PROMPT = """Tìm chính sách đổi trả CHÍNH THỨC hiện hành của cửa hàng "{store}" tại quốc gia {country}.
-Chỉ dùng trang chính thức của cửa hàng (không dùng diễn đàn, blog, trang tổng hợp).
-Hóa đơn có các mặt hàng thuộc nhóm: {cats}. Hãy tìm cả NGOẠI LỆ theo sản phẩm
-(vd: điện tử, đồ gia dụng lớn, phần mềm mở seal, hàng thanh lý, đồ ăn) và ưu đãi theo hạng thành viên.
-Chỉ trả về JSON:
-{{"default_days": số ngày đổi trả tiêu chuẩn hoặc null nếu không tìm thấy,
- "counted_from": "purchase" hoặc "delivery",
- "exceptions": [{{"match": ["từ khóa hoặc nhóm hàng"], "days": số ngày, 0 nếu không được đổi trả, null nếu không rõ, "note": "ngắn gọn"}}],
- "member_note": "ưu đãi theo hạng thành viên nếu có, hoặc null",
- "conditions": "điều kiện chính (còn nguyên hộp, có hóa đơn...)",
- "source_url": "URL trang chính sách đã dùng",
- "confidence": "high nếu đọc trực tiếp từ trang chính thức, low nếu không chắc"}}
-Nếu không tìm được trang chính thức, trả default_days null và confidence low. Không bịa số."""
+# ---------- 2. Look up the return policy (official sources, cached) ----------
+POLICY_PROMPT = """Find the CURRENT OFFICIAL return policy of the store "{store}" in country {country}.
+Use only the store's official pages (no forums, blogs, or aggregator sites).
+The receipt contains items in these categories: {cats}. Also look for PRODUCT-SPECIFIC EXCEPTIONS
+(e.g. electronics, large appliances, opened software, clearance items, food) and membership-tier benefits.
+Return JSON only:
+{{"default_days": standard return window in days, or null if not found,
+ "counted_from": "purchase" or "delivery",
+ "exceptions": [{{"match": ["keyword or category"], "days": number of days, 0 if not returnable, null if unclear, "note": "short"}}],
+ "member_note": "membership-tier benefits if any, or null",
+ "conditions": "main conditions (original packaging, receipt required, ...)",
+ "source_url": "URL of the policy page you used",
+ "confidence": "high if read directly from the official page, low if unsure"}}
+If you cannot find an official page, return default_days null and confidence low. Never invent numbers."""
 
 
 def lookup_policy(store: str, country: str, items: list) -> dict:
@@ -116,13 +118,13 @@ def lookup_policy(store: str, country: str, items: list) -> dict:
             return cached
     cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
     resp = generate(
-        contents=POLICY_PROMPT.format(store=store, country=country or "không rõ", cats=cats),
+        contents=POLICY_PROMPT.format(store=store, country=country or "unknown", cats=cats),
         config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]))
     try:
         policy = parse_json(resp.text or "")
     except Exception:
         policy = {"default_days": None, "exceptions": [], "confidence": "low", "source_url": None}
-    # Nếu Gemini không thực sự tìm trên web (không có nguồn grounding) thì không tin kết quả
+    # If Gemini did not actually search the web (no grounding sources), do not trust the result
     try:
         grounded = bool(resp.candidates[0].grounding_metadata.grounding_chunks)
     except Exception:
@@ -136,7 +138,7 @@ def lookup_policy(store: str, country: str, items: list) -> dict:
     return policy
 
 
-# ---------- 3. Tính hạn từng sản phẩm ----------
+# ---------- 3. Compute the deadline per item ----------
 def compute(purchase: date, policy: dict, items: list) -> dict:
     default = policy.get("default_days")
     per_item = []
@@ -152,7 +154,7 @@ def compute(purchase: date, policy: dict, items: list) -> dict:
         per_item.append({"name": it.get("name"), "category": cat, "days": days,
                          "deadline": deadline, "note": note})
     dl = [p["deadline"] for p in per_item if p["deadline"]]
-    if not dl and default:  # hóa đơn không có dòng hàng đọc được
+    if not dl and default:  # no readable line items on the receipt
         dl = [(purchase + timedelta(days=default)).isoformat()]
     deadline = min(dl) if dl else None
     if not deadline:
@@ -186,11 +188,11 @@ def serialize(r) -> dict:
 @app.post("/api/receipts")
 def create_receipt(body: ReceiptIn):
     if body.purchase_date > date.today():
-        raise HTTPException(422, "Ngày mua không thể ở tương lai.")
+        raise HTTPException(422, "The purchase date cannot be in the future.")
     try:
         policy = lookup_policy(body.store, body.country or "", body.items)
     except Exception as e:
-        raise HTTPException(502, f"Không tra được chính sách: {e}")
+        raise HTTPException(502, f"Could not look up the policy: {e}")
     result = compute(body.purchase_date, policy, body.items)
     with db() as c:
         cur = c.execute(
@@ -207,7 +209,7 @@ def list_receipts():
     with db() as c:
         rows = c.execute("SELECT * FROM receipts").fetchall()
     out = [serialize(r) for r in rows]
-    # hạn gần nhất lên đầu; hóa đơn không có hạn xuống cuối
+    # soonest deadline first; receipts without a deadline go last
     return sorted(out, key=lambda r: (r["days_left"] is None, r["days_left"] if r["days_left"] is not None else 0))
 
 
@@ -218,25 +220,25 @@ def delete_receipt(rid: int):
     return {"ok": True}
 
 
-# ---------- 4. Nhắc nhở: xuất lịch .ics (báo trước 7, 3, 1 ngày) ----------
+# ---------- 4. Reminders: calendar (.ics) export, alerts 7, 3 and 1 days before ----------
 @app.get("/api/receipts/{rid}/ics")
 def ics(rid: int):
     with db() as c:
         row = c.execute("SELECT * FROM receipts WHERE id=?", (rid,)).fetchone()
     if not row:
-        raise HTTPException(404, "Không tìm thấy hóa đơn")
+        raise HTTPException(404, "Receipt not found")
     r = serialize(row)
     if not r["deadline"]:
-        raise HTTPException(409, "Hóa đơn này chưa có hạn đổi trả.")
+        raise HTTPException(409, "This receipt has no return deadline.")
     d = date.fromisoformat(r["deadline"])
     alarms = "".join(
-        f"BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Còn {n} ngày để trả hàng {r['store']}\r\nTRIGGER:-P{n}D\r\nEND:VALARM\r\n"
+        f"BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:{n} day(s) left to return your {r['store']} purchase\r\nTRIGGER:-P{n}D\r\nEND:VALARM\r\n"
         for n in (7, 3, 1))
-    body = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ReturnGuard//VI\r\nBEGIN:VEVENT\r\n"
+    body = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ReturnGuard//EN\r\nBEGIN:VEVENT\r\n"
             f"UID:returnguard-{rid}@local\r\nDTSTAMP:{datetime.utcnow():%Y%m%dT%H%M%SZ}\r\n"
             f"DTSTART;VALUE=DATE:{d:%Y%m%d}\r\nDTEND;VALUE=DATE:{d + timedelta(days=1):%Y%m%d}\r\n"
-            f"SUMMARY:Hạn cuối trả hàng - {r['store']}\r\n"
-            f"DESCRIPTION:Hạn dự kiến. Hãy xác nhận lại với cửa hàng trước khi đi trả.\r\n"
+            f"SUMMARY:Return deadline - {r['store']}\r\n"
+            "DESCRIPTION:Estimated deadline. Please confirm with the store before returning.\r\n"
             f"{alarms}END:VEVENT\r\nEND:VCALENDAR\r\n")
     return Response(body, media_type="text/calendar; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="return-{rid}.ics"'})
