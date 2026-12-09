@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from google import genai
 from google.genai import errors, types
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 load_dotenv()
 if not os.getenv("GEMINI_API_KEY"):
@@ -30,7 +30,7 @@ def generate(contents, config=None):
                 return client.models.generate_content(model=model, contents=contents, config=config)
             except errors.APIError as e:
                 last = e
-                if e.code not in (500, 503):
+                if e.code not in (500, 503):  # 429 = quota exhausted, retrying does not help
                     raise
     raise last
 
@@ -164,6 +164,15 @@ def compute(purchase: date, policy: dict, items: list) -> dict:
     return {"deadline": deadline, "status": status, "items": per_item}
 
 
+def describe(e) -> str:
+    code = getattr(e, "code", None)
+    if code == 429:
+        return "Search quota exceeded (429)"
+    if code in (500, 503):
+        return f"Gemini is overloaded ({code})"
+    return "Lookup failed"
+
+
 def days_left(deadline):
     return (date.fromisoformat(deadline) - date.today()).days if deadline else None
 
@@ -192,7 +201,9 @@ def create_receipt(body: ReceiptIn):
     try:
         policy = lookup_policy(body.store, body.country or "", body.items)
     except Exception as e:
-        raise HTTPException(502, f"Could not look up the policy: {e}")
+        # Fallback mode: still save the receipt; the user can enter the policy by hand
+        policy = {"default_days": None, "exceptions": [], "confidence": "unverified",
+                  "lookup_error": describe(e)}
     result = compute(body.purchase_date, policy, body.items)
     with db() as c:
         cur = c.execute(
@@ -202,6 +213,63 @@ def create_receipt(body: ReceiptIn):
              json.dumps(body.items), json.dumps(policy), json.dumps(result), datetime.utcnow().isoformat()))
         row = c.execute("SELECT * FROM receipts WHERE id=?", (cur.lastrowid,)).fetchone()
     return serialize(row)
+
+
+class ExceptionIn(BaseModel):
+    match: list[str]
+    days: int | None = Field(None, ge=0, le=730)
+    note: str | None = None
+
+
+class PolicyIn(BaseModel):
+    default_days: int | None = Field(None, ge=0, le=730)
+    conditions: str | None = None
+    exceptions: list[ExceptionIn] = []
+
+
+def get_row(rid: int):
+    with db() as c:
+        row = c.execute("SELECT * FROM receipts WHERE id=?", (rid,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Receipt not found")
+    return row
+
+
+def store_policy(rid: int, row, policy: dict) -> dict:
+    result = compute(date.fromisoformat(row["purchase_date"]), policy, json.loads(row["items"]))
+    with db() as c:
+        c.execute("UPDATE receipts SET policy=?, result=? WHERE id=?",
+                  (json.dumps(policy), json.dumps(result), rid))
+        new = c.execute("SELECT * FROM receipts WHERE id=?", (rid,)).fetchone()
+    return serialize(new)
+
+
+@app.put("/api/receipts/{rid}/policy")
+def set_policy(rid: int, body: PolicyIn):
+    """Manual policy entry/edit. Marked confidence='manual' so the UI never presents it as verified."""
+    row = get_row(rid)
+    old = json.loads(row["policy"])
+    policy = {"default_days": body.default_days, "counted_from": "purchase",
+              "exceptions": [{**e.model_dump(), "match": [m.strip().lower() for m in e.match if m.strip()]}
+                             for e in body.exceptions],
+              "member_note": old.get("member_note"), "conditions": body.conditions,
+              "source_url": old.get("source_url"), "confidence": "manual",
+              "verified_at": date.today().isoformat()}
+    return store_policy(rid, row, policy)
+
+
+@app.post("/api/receipts/{rid}/recheck")
+def recheck(rid: int):
+    """Retry the official lookup (e.g. after the API quota resets)."""
+    row = get_row(rid)
+    old = json.loads(row["policy"])
+    try:
+        policy = lookup_policy(row["store"], row["country"] or "", json.loads(row["items"]))
+    except Exception as e:
+        raise HTTPException(502, f"Could not look up the policy: {describe(e)}")
+    if old.get("confidence") == "manual" and policy.get("confidence") != "high":
+        raise HTTPException(409, "Couldn't verify an official policy, so your entered policy was kept.")
+    return store_policy(rid, row, policy)
 
 
 @app.get("/api/receipts")

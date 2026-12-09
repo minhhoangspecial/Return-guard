@@ -244,7 +244,297 @@ function Review({ scan, onCancel, onSaved }) {
   );
 }
 
-function Card({ r, onDelete }) {
+function PolicyEditor({ p, onSave, onCancel, busy, err }) {
+  const [days, setDays] = useState(p.default_days ?? "");
+  const [cond, setCond] = useState(p.conditions || "");
+  const [ex, setEx] = useState(
+    (p.exceptions || []).map((e) => ({
+      match: (e.match || []).join(", "),
+      days: e.days ?? "",
+      note: e.note || "",
+    })),
+  );
+  const upd = (i, k, v) =>
+    setEx((l) => l.map((e, j) => (j === i ? { ...e, [k]: v } : e)));
+  const inp =
+    "w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200";
+  const submit = () =>
+    onSave({
+      default_days: days === "" ? null : Number(days),
+      conditions: cond.trim() || null,
+      exceptions: ex
+        .filter((e) => e.match.trim())
+        .map((e) => ({
+          match: e.match
+            .split(",")
+            .map((m) => m.trim())
+            .filter(Boolean),
+          days: e.days === "" ? null : Number(e.days),
+          note: e.note.trim() || null,
+        })),
+    });
+
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-slate-600">
+        Check the store's website or the back of your receipt, then enter the
+        policy here. We'll mark it as entered by you.
+      </p>
+      <label className="block font-medium text-slate-700">
+        Standard return window (days)
+        <input
+          type="number"
+          min="0"
+          max="730"
+          className={`mt-1 ${inp}`}
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+          placeholder="e.g. 30 (0 = not returnable)"
+        />
+      </label>
+      <div>
+        <p className="font-medium text-slate-700">Exceptions by product</p>
+        {ex.map((e, i) => (
+          <div key={i} className="mt-2 grid grid-cols-6 gap-2">
+            <input
+              className={`col-span-3 ${inp}`}
+              placeholder="electronics, laptop"
+              value={e.match}
+              onChange={(ev) => upd(i, "match", ev.target.value)}
+              aria-label="Category or keywords"
+            />
+            <input
+              type="number"
+              min="0"
+              className={`col-span-2 ${inp}`}
+              placeholder="days"
+              value={e.days}
+              onChange={(ev) => upd(i, "days", ev.target.value)}
+              aria-label="Days"
+            />
+            <button
+              className="text-slate-500 hover:text-red-600"
+              onClick={() => setEx((l) => l.filter((_, j) => j !== i))}
+              aria-label="Remove exception"
+            >
+              ✕
+            </button>
+            <input
+              className={`col-span-6 ${inp}`}
+              placeholder="Note (optional)"
+              value={e.note}
+              onChange={(ev) => upd(i, "note", ev.target.value)}
+            />
+          </div>
+        ))}
+        <button
+          className="mt-2 text-blue-600 hover:underline"
+          onClick={() =>
+            setEx((l) => [...l, { match: "", days: "", note: "" }])
+          }
+        >
+          + Add exception
+        </button>
+      </div>
+      <label className="block font-medium text-slate-700">
+        Conditions (optional)
+        <input
+          className={`mt-1 ${inp}`}
+          value={cond}
+          onChange={(e) => setCond(e.target.value)}
+          placeholder="e.g. original packaging, receipt required"
+        />
+      </label>
+      {err && (
+        <p className="rounded-lg bg-red-50 p-2 text-red-700" role="alert">
+          {err}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button
+          onClick={submit}
+          disabled={busy}
+          className="rounded-lg bg-blue-600 px-3 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+        >
+          {busy ? "Saving…" : "Save policy"}
+        </button>
+        <button
+          onClick={onCancel}
+          className="rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PolicyPanel({ r, onChanged }) {
+  const p = r.policy || {};
+  const [editing, setEditing] = useState(r.status === "unknown");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const kind =
+    p.confidence === "manual"
+      ? "manual"
+      : p.confidence === "high"
+        ? "official"
+        : "unverified";
+  const tag = {
+    official: {
+      t: `Official policy · checked ${fmt(p.verified_at)}`,
+      c: "bg-emerald-100 text-emerald-800",
+    },
+    manual: {
+      t: "Entered by you · not verified",
+      c: "bg-amber-100 text-amber-800",
+    },
+    unverified: { t: "Not verified", c: "bg-slate-200 text-slate-700" },
+  }[kind];
+
+  const run = async (url, opts, done) => {
+    setBusy(true);
+    setErr("");
+    try {
+      await api(url, opts);
+      done?.();
+      onChanged();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = (body) =>
+    run(
+      `/api/receipts/${r.id}/policy`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      () => setEditing(false),
+    );
+  const retry = () =>
+    run(`/api/receipts/${r.id}/recheck`, { method: "POST" }, () =>
+      setEditing(false),
+    );
+
+  return (
+    <aside className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-semibold text-slate-900">
+          {r.store} return policy
+        </h4>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${tag.c}`}
+        >
+          {tag.t}
+        </span>
+      </div>
+
+      {editing ? (
+        <div className="mt-3">
+          <PolicyEditor
+            p={p}
+            onSave={save}
+            onCancel={() => setEditing(false)}
+            busy={busy}
+            err={err}
+          />
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3 text-sm text-slate-700">
+          {p.lookup_error && (
+            <p className="rounded-lg bg-amber-50 p-2 text-amber-800">
+              Automatic lookup failed: {p.lookup_error}. Enter the policy
+              yourself or try again later.
+            </p>
+          )}
+          <p>
+            <span className="text-slate-500">Standard window: </span>
+            <span className="font-medium text-slate-900">
+              {p.default_days === null || p.default_days === undefined
+                ? "not found"
+                : p.default_days === 0
+                  ? "not returnable"
+                  : `${plural(p.default_days, "day")} from ${p.counted_from === "delivery" ? "delivery" : "purchase"}`}
+            </span>
+          </p>
+          {(p.exceptions || []).length > 0 && (
+            <div>
+              <p className="text-slate-500">Exceptions</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {p.exceptions.map((e, i) => (
+                  <li key={i}>
+                    <span className="font-medium">
+                      {(e.match || []).join(", ")}
+                    </span>
+                    :{" "}
+                    {e.days === 0
+                      ? "not returnable"
+                      : e.days
+                        ? plural(e.days, "day")
+                        : "unclear"}
+                    {e.note ? ` – ${e.note}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {p.member_note && (
+            <p>
+              <span className="text-slate-500">Membership: </span>
+              {p.member_note}
+            </p>
+          )}
+          {p.conditions && (
+            <p>
+              <span className="text-slate-500">Conditions: </span>
+              {p.conditions}
+            </p>
+          )}
+          {p.source_url && (
+            <p>
+              <a
+                className="text-blue-600 underline"
+                href={p.source_url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open original policy page
+              </a>
+            </p>
+          )}
+          {err && (
+            <p className="rounded-lg bg-red-50 p-2 text-red-700" role="alert">
+              {err}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              onClick={() => setEditing(true)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-100"
+            >
+              {kind === "official" ? "Edit policy" : "Enter / edit policy"}
+            </button>
+            {kind !== "official" && (
+              <button
+                onClick={retry}
+                disabled={busy}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-100 disabled:opacity-60"
+              >
+                {busy ? "Checking…" : "Retry official lookup"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function Card({ r, onDelete, onChanged }) {
   const b = badge(r);
   const p = r.policy || {};
   const exceptions = r.items.filter(
@@ -264,95 +554,78 @@ function Card({ r, onDelete }) {
         </span>
       </div>
 
-      {r.status === "ok" ? (
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <dt className="text-slate-500">Return window per policy</dt>
-            <dd className="font-medium text-slate-900">
-              {plural(p.default_days, "day")}
-              {p.counted_from === "delivery" ? " (from delivery)" : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Estimated last day</dt>
-            <dd className="font-medium text-slate-900">{fmt(r.deadline)}</dd>
-          </div>
-        </dl>
-      ) : (
-        <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          {r.status === "non_returnable"
-            ? "According to the policy we found, these items are not returnable."
-            : "We couldn't find a reliable official policy. Please ask the store directly."}
-        </p>
-      )}
+      <div className="mt-4 grid gap-5 md:grid-cols-2">
+        <div>
+          {r.status === "ok" ? (
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt className="text-slate-500">Return window</dt>
+                <dd className="font-medium text-slate-900">
+                  {plural(p.default_days, "day")}
+                  {p.counted_from === "delivery" ? " (from delivery)" : ""}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Estimated last day</dt>
+                <dd className="font-medium text-slate-900">
+                  {fmt(r.deadline)}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              {r.status === "non_returnable"
+                ? "According to this policy, these items are not returnable."
+                : "We couldn't verify this store's policy. Enter it in the policy panel, or retry the lookup."}
+            </p>
+          )}
 
-      {exceptions.length > 0 && (
-        <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">
-          <p className="font-medium text-slate-800">
-            Product-specific exceptions
+          {exceptions.length > 0 && (
+            <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">
+              <p className="font-medium text-slate-800">
+                Product-specific exceptions
+              </p>
+              <ul className="mt-1 space-y-1 text-slate-700">
+                {exceptions.map((i, k) => (
+                  <li key={k}>
+                    {i.name}:{" "}
+                    {i.days === 0
+                      ? "not returnable"
+                      : i.days
+                        ? `${plural(i.days, "day")} (by ${fmt(i.deadline)})`
+                        : "unclear"}
+                    {i.note ? ` – ${i.note}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="mt-3 text-xs text-slate-500">
+            This is an estimated deadline
+            {p.confidence === "manual" ? " based on a policy you entered" : ""};
+            please confirm with the store before returning.
           </p>
-          <ul className="mt-1 space-y-1 text-slate-700">
-            {exceptions.map((i, k) => (
-              <li key={k}>
-                {i.name}:{" "}
-                {i.days === 0
-                  ? "not returnable"
-                  : i.days
-                    ? `${plural(i.days, "day")} (by ${fmt(i.deadline)})`
-                    : "unclear"}
-                {i.note ? ` – ${i.note}` : ""}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {p.member_note && (
-        <p className="mt-3 text-sm text-slate-600">
-          Membership: {p.member_note}
-        </p>
-      )}
-      {p.conditions && (
-        <p className="mt-1 text-sm text-slate-600">
-          Conditions: {p.conditions}
-        </p>
-      )}
 
-      <p className="mt-3 text-xs text-slate-500">
-        Checked {fmt(p.verified_at)}
-        {p.confidence === "low" && " · low confidence"}
-        {p.source_url && (
-          <>
-            {" "}
-            ·{" "}
-            <a
-              className="text-blue-600 underline"
-              href={p.source_url}
-              target="_blank"
-              rel="noreferrer"
+          <div className="mt-4 flex gap-2">
+            {r.deadline && (
+              <a
+                href={`/api/receipts/${r.id}/ics`}
+                className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
+              >
+                Add reminder to calendar
+              </a>
+            )}
+            <button
+              onClick={() => onDelete(r.id)}
+              className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
             >
-              View original policy
-            </a>
-          </>
-        )}
-        . This is an estimated deadline; please confirm with the store before
-        returning.
-      </p>
+              Delete
+            </button>
+          </div>
+        </div>
 
-      <div className="mt-4 flex gap-2">
-        {r.deadline && (
-          <a
-            href={`/api/receipts/${r.id}/ics`}
-            className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
-          >
-            Add reminder to calendar
-          </a>
-        )}
-        <button
-          onClick={() => onDelete(r.id)}
-          className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
-        >
-          Delete
-        </button>
+        <PolicyPanel r={r} onChanged={onChanged} />
       </div>
     </article>
   );
@@ -399,7 +672,7 @@ export default function App() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 font-sans text-slate-800">
+    <div className="mx-auto max-w-4xl px-4 py-8 font-sans text-slate-800">
       <header className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-bold text-slate-900">ReturnGuard</h1>
         {perm === "default" && (
@@ -442,7 +715,9 @@ export default function App() {
             deadlines.
           </p>
         ) : (
-          list.map((r) => <Card key={r.id} r={r} onDelete={remove} />)
+          list.map((r) => (
+            <Card key={r.id} r={r} onDelete={remove} onChanged={load} />
+          ))
         )}
       </div>
     </div>
