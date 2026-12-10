@@ -1,7 +1,9 @@
 """ReturnGuard API: read receipt -> look up return policy -> compute deadline -> remind."""
-import json, os, sqlite3, time
+import json, os, re, sqlite3, time
+from urllib.parse import urlparse
 from datetime import date, datetime, timedelta
 
+import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +18,7 @@ if not os.getenv("GEMINI_API_KEY"):
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 FALLBACKS = [m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "").split(",") if m.strip()]
+TAVILY_KEY = os.getenv("TAVILY_API_KEY")  # optional: free web search, avoids Gemini's paid Google Search tool
 DB = os.getenv("DB_PATH", "returnguard.db")
 POLICY_TTL_DAYS = 30  # re-check a store's policy after this many days
 
@@ -99,6 +102,7 @@ Return JSON only:
 {{"default_days": standard return window in days, or null if not found,
  "counted_from": "purchase" or "delivery",
  "exceptions": [{{"match": ["keyword or category"], "days": number of days, 0 if not returnable, null if unclear, "note": "short"}}],
+ "no_time_limit": true only if the page says most items can be returned at any time / with no deadline, else false,
  "member_note": "membership-tier benefits if any, or null",
  "conditions": "main conditions (original packaging, receipt required, ...)",
  "source_url": "URL of the policy page you used",
@@ -106,8 +110,84 @@ Return JSON only:
 If you cannot find an official page, return default_days null and confidence low. Never invent numbers."""
 
 
+STOP_WORDS = {"the", "inc", "llc", "store", "stores", "wholesale", "co", "company"}
+
+EXTRACT_PROMPT = """You are reading return-policy pages of the store "__STORE__" (country: __COUNTRY__).
+The receipt has items in these categories: __CATS__.
+Use ONLY the page text below. Do not use outside knowledge. If the text does not state a number, use null.
+Return JSON only:
+{"default_days": standard return window in days or null,
+ "counted_from": "purchase" or "delivery",
+ "exceptions": [{"match": ["keyword or category"], "days": number, 0 if not returnable, null if unclear, "note": "short"}],
+ "no_time_limit": true only if the text says most items can be returned at any time / with no deadline, else false,
+ "member_note": "membership-tier benefits if stated, or null",
+ "conditions": "main conditions if stated",
+ "source_url": "the URL of the page the answer came from (must be one of the URLs below)",
+ "confidence": "high only if the text clearly states the standard window, otherwise low"}
+
+PAGES:
+__PAGES__"""
+
+
+def _tavily(endpoint: str, payload: dict) -> dict:
+    r = httpx.post(f"https://api.tavily.com/{endpoint}", headers={"Authorization": f"Bearer {TAVILY_KEY}"},
+                   json=payload, timeout=60)
+    r.raise_for_status()
+    return r.json()
+
+
+def official_pages(store: str, country: str) -> list[dict]:
+    """Free web search (Tavily), keeping only pages on the store's own domain.
+    Pass 1: open search. Pass 2: search restricted to the store's likely domain (e.g. target.com)."""
+    tokens = [t for t in re.findall(r"[a-z0-9]+", store.lower()) if t not in STOP_WORDS]
+    name, base = " ".join(tokens) or store, "".join(tokens)
+    cc = (country or "").upper()
+    searches = [{"query": f"{name} return policy", "max_results": 8, "include_raw_content": True}]
+    if base:
+        tld = {"GB": "co.uk", "UK": "co.uk"}.get(cc, cc.lower())
+        doms = [f"{base}.com"] + ([f"{base}.{tld}"] if cc and cc != "US" else [])
+        searches.append({"query": f"{name} return policy", "max_results": 5,
+                         "include_raw_content": True, "include_domains": doms})
+    seen = []
+    for payload in searches:
+        pages = []
+        for x in _tavily("search", payload).get("results", []):
+            host = urlparse(x.get("url", "")).netloc.lower()
+            seen.append(host)
+            clean = host.replace("-", "")
+            if tokens and (base in clean or tokens[0] in clean):
+                text = (x.get("raw_content") or x.get("content") or "")
+                if len(text) < 1500:  # only a snippet: try to fetch the full page text
+                    try:
+                        ext = _tavily("extract", {"urls": [x["url"]]}).get("results", [])
+                        text = (ext[0].get("raw_content") or text) if ext else text
+                    except Exception:
+                        pass
+                if text.strip():
+                    pages.append({"url": x["url"], "text": text[:9000]})
+        if pages:
+            return pages[:3]
+    hosts = ", ".join(sorted(set(seen))[:6]) or "no results"
+    raise RuntimeError(f"No official policy page found for this store (search returned: {hosts})")
+
+
+def lookup_policy_tavily(store: str, country: str, items: list) -> dict:
+    pages = official_pages(store, country)
+    if not pages:
+        raise RuntimeError("No official policy page found for this store")
+    cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
+    prompt = (EXTRACT_PROMPT.replace("__STORE__", store).replace("__COUNTRY__", country or "unknown")
+              .replace("__CATS__", cats)
+              .replace("__PAGES__", "\n\n".join(f"URL: {p['url']}\n{p['text']}" for p in pages)))
+    resp = generate(contents=prompt, config=types.GenerateContentConfig(response_mime_type="application/json"))
+    policy = parse_json(resp.text or "")
+    if policy.get("source_url") not in {p["url"] for p in pages}:
+        policy["source_url"], policy["confidence"] = None, "low"
+    return policy
+
+
 def lookup_policy(store: str, country: str, items: list) -> dict:
-    key = f"{store.strip().lower()}|{(country or '').upper()}"
+    key = f"v2|{store.strip().lower()}|{(country or '').upper()}"
     with db() as c:
         row = c.execute("SELECT * FROM policy_cache WHERE key=?", (key,)).fetchone()
     if row:
@@ -116,6 +196,13 @@ def lookup_policy(store: str, country: str, items: list) -> dict:
         if age < POLICY_TTL_DAYS and cached.get("confidence") == "high":
             cached["verified_at"] = row["verified_at"][:10]
             return cached
+    if TAVILY_KEY:
+        policy = lookup_policy_tavily(store, country, items)
+        now = datetime.utcnow().isoformat()
+        with db() as c:
+            c.execute("INSERT OR REPLACE INTO policy_cache VALUES(?,?,?)", (key, json.dumps(policy), now))
+        policy["verified_at"] = now[:10]
+        return policy
     cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
     resp = generate(
         contents=POLICY_PROMPT.format(store=store, country=country or "unknown", cats=cats),
@@ -157,20 +244,23 @@ def compute(purchase: date, policy: dict, items: list) -> dict:
     if not dl and default:  # no readable line items on the receipt
         dl = [(purchase + timedelta(days=default)).isoformat()]
     deadline = min(dl) if dl else None
-    if not deadline:
-        status = "unknown" if default is None else "non_returnable"
-    else:
+    if deadline:
         status = "ok"
+    elif default is None:
+        # e.g. stores whose standard policy has no time limit (only some categories have deadlines)
+        status = "no_limit" if policy.get("no_time_limit") else "unknown"
+    else:
+        status = "non_returnable"
     return {"deadline": deadline, "status": status, "items": per_item}
 
 
 def describe(e) -> str:
-    code = getattr(e, "code", None)
-    if code == 429:
-        return "Search quota exceeded (429)"
-    if code in (500, 503):
-        return f"Gemini is overloaded ({code})"
-    return "Lookup failed"
+    """Short, user-visible reason for a failed Gemini call (also logged on the server)."""
+    print(f"[gemini error] {type(e).__name__}: {e}")
+    code = getattr(e, "code", None) or getattr(getattr(e, "response", None), "status_code", None)
+    status = getattr(e, "status", None) or ""
+    msg = (getattr(e, "message", None) or str(e)).replace("\n", " ")[:220]
+    return f"{code or 'error'} {status}: {msg}".strip()
 
 
 def days_left(deadline):
@@ -223,6 +313,7 @@ class ExceptionIn(BaseModel):
 
 class PolicyIn(BaseModel):
     default_days: int | None = Field(None, ge=0, le=730)
+    no_time_limit: bool = False
     conditions: str | None = None
     exceptions: list[ExceptionIn] = []
 
@@ -249,7 +340,8 @@ def set_policy(rid: int, body: PolicyIn):
     """Manual policy entry/edit. Marked confidence='manual' so the UI never presents it as verified."""
     row = get_row(rid)
     old = json.loads(row["policy"])
-    policy = {"default_days": body.default_days, "counted_from": "purchase",
+    policy = {"default_days": body.default_days, "no_time_limit": body.no_time_limit,
+              "counted_from": "purchase",
               "exceptions": [{**e.model_dump(), "match": [m.strip().lower() for m in e.match if m.strip()]}
                              for e in body.exceptions],
               "member_note": old.get("member_note"), "conditions": body.conditions,

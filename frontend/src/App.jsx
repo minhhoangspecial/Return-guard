@@ -23,6 +23,11 @@ const api = async (url, opts) => {
 };
 
 function badge(r) {
+  if (r.days_left === null && r.status === "no_limit")
+    return {
+      text: "No fixed deadline",
+      cls: "bg-emerald-100 text-emerald-800",
+    };
   if (r.days_left === null)
     return { text: "Unknown", cls: "bg-slate-100 text-slate-700" };
   if (r.days_left < 0)
@@ -247,6 +252,7 @@ function Review({ scan, onCancel, onSaved }) {
 function PolicyEditor({ p, onSave, onCancel, busy, err }) {
   const [days, setDays] = useState(p.default_days ?? "");
   const [cond, setCond] = useState(p.conditions || "");
+  const [noLimit, setNoLimit] = useState(!!p.no_time_limit);
   const [ex, setEx] = useState(
     (p.exceptions || []).map((e) => ({
       match: (e.match || []).join(", "),
@@ -261,6 +267,7 @@ function PolicyEditor({ p, onSave, onCancel, busy, err }) {
   const submit = () =>
     onSave({
       default_days: days === "" ? null : Number(days),
+      no_time_limit: noLimit,
       conditions: cond.trim() || null,
       exceptions: ex
         .filter((e) => e.match.trim())
@@ -291,6 +298,18 @@ function PolicyEditor({ p, onSave, onCancel, busy, err }) {
           onChange={(e) => setDays(e.target.value)}
           placeholder="e.g. 30 (0 = not returnable)"
         />
+      </label>
+      <label className="flex items-start gap-2 text-slate-700">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={noLimit}
+          onChange={(e) => setNoLimit(e.target.checked)}
+        />
+        <span>
+          No fixed time limit for most items (only the exceptions below have
+          deadlines)
+        </span>
       </label>
       <div>
         <p className="font-medium text-slate-700">Exceptions by product</p>
@@ -371,7 +390,9 @@ function PolicyEditor({ p, onSave, onCancel, busy, err }) {
 
 function PolicyPanel({ r, onChanged }) {
   const p = r.policy || {};
-  const [editing, setEditing] = useState(r.status === "unknown");
+  const [editing, setEditing] = useState(
+    r.status === "unknown" && p.confidence !== "high",
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const kind =
@@ -433,6 +454,12 @@ function PolicyPanel({ r, onChanged }) {
         </span>
       </div>
 
+      {p.lookup_error && (
+        <p className="mt-3 break-words rounded-lg bg-amber-50 p-2 text-sm text-amber-800">
+          Automatic lookup failed: {p.lookup_error}
+        </p>
+      )}
+
       {editing ? (
         <div className="mt-3">
           <PolicyEditor
@@ -445,17 +472,13 @@ function PolicyPanel({ r, onChanged }) {
         </div>
       ) : (
         <div className="mt-3 space-y-3 text-sm text-slate-700">
-          {p.lookup_error && (
-            <p className="rounded-lg bg-amber-50 p-2 text-amber-800">
-              Automatic lookup failed: {p.lookup_error}. Enter the policy
-              yourself or try again later.
-            </p>
-          )}
           <p>
             <span className="text-slate-500">Standard window: </span>
             <span className="font-medium text-slate-900">
               {p.default_days === null || p.default_days === undefined
-                ? "not found"
+                ? p.no_time_limit
+                  ? "no fixed time limit"
+                  : "not stated on the page"
                 : p.default_days === 0
                   ? "not returnable"
                   : `${plural(p.default_days, "day")} from ${p.counted_from === "delivery" ? "delivery" : "purchase"}`}
@@ -576,10 +599,19 @@ function Card({ r, onDelete, onChanged }) {
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
               {r.status === "non_returnable"
                 ? "According to this policy, these items are not returnable."
-                : "We couldn't verify this store's policy. Enter it in the policy panel, or retry the lookup."}
+                : r.status === "no_limit"
+                  ? "This store's policy sets no fixed return deadline for these items. Conditions may still apply, so check the policy panel."
+                  : p.confidence === "high"
+                    ? "The policy page doesn't state a return window for these items. Check the original page, or enter the window yourself."
+                    : "We couldn't verify this store's policy. Enter it in the policy panel, or retry the lookup."}
             </p>
           )}
 
+          {p.no_time_limit && r.status === "ok" && (
+            <p className="mt-3 text-sm text-slate-600">
+              Items without an exception below have no fixed time limit.
+            </p>
+          )}
           {exceptions.length > 0 && (
             <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">
               <p className="font-medium text-slate-800">
