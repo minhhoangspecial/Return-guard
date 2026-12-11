@@ -1,13 +1,17 @@
 """ReturnGuard API: read receipt -> look up return policy -> compute deadline -> remind."""
-import json, os, re, sqlite3, time
-from urllib.parse import urlparse
+import json, os, re, secrets, sqlite3, time
+from collections import defaultdict, deque
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlparse
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, Field
@@ -18,13 +22,19 @@ if not os.getenv("GEMINI_API_KEY"):
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 FALLBACKS = [m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "").split(",") if m.strip()]
-TAVILY_KEY = os.getenv("TAVILY_API_KEY")  # optional: free web search, avoids Gemini's paid Google Search tool
+TAVILY_KEY = os.getenv("TAVILY_API_KEY")  # optional free web search
 DB = os.getenv("DB_PATH", "returnguard.db")
-POLICY_TTL_DAYS = 30  # re-check a store's policy after this many days
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
+ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
+DAILY_AI_CAP = int(os.getenv("DAILY_AI_CAP", "500"))
+TRUST_PROXY = os.getenv("TRUST_PROXY") == "1"
+STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
+POLICY_TTL_DAYS = 30   # re-check a store's policy after this many days
+MAX_RECEIPTS_PER_USER = 200
 
 
 def generate(contents, config=None):
-    """Call Gemini, retrying on overload (429/500/503), then trying fallback models if set."""
+    """Call Gemini, retrying on overload (500/503), then trying fallback models if set."""
     last = None
     for model in [MODEL, *FALLBACKS]:
         for delay in (0, 2, 5, 10):
@@ -38,11 +48,22 @@ def generate(contents, config=None):
     raise last
 
 
-app = FastAPI(title="ReturnGuard")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
-                   allow_methods=["*"], allow_headers=["*"])
+app = FastAPI(title="ReturnGuard", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["*"],
+                   allow_headers=["Content-Type", "X-Client-Id", "X-Admin-Token"])
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.update({
+        "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                   "img-src 'self' data:; frame-ancestors 'none'"})
+    return resp
+
+
+# ---------- storage ----------
 def db():
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
@@ -53,9 +74,58 @@ with db() as c:
     c.execute("""CREATE TABLE IF NOT EXISTS receipts(
         id INTEGER PRIMARY KEY AUTOINCREMENT, store TEXT, purchase_date TEXT,
         country TEXT, total REAL, currency TEXT, items TEXT, policy TEXT,
-        result TEXT, created_at TEXT)""")
-    c.execute("""CREATE TABLE IF NOT EXISTS policy_cache(
-        key TEXT PRIMARY KEY, data TEXT, verified_at TEXT)""")
+        result TEXT, created_at TEXT, client_id TEXT)""")
+    if "client_id" not in [r[1] for r in c.execute("PRAGMA table_info(receipts)")]:
+        c.execute("ALTER TABLE receipts ADD COLUMN client_id TEXT")  # older databases
+    c.execute("CREATE TABLE IF NOT EXISTS policy_cache(key TEXT PRIMARY KEY, data TEXT, verified_at TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS usage(day TEXT PRIMARY KEY, n INTEGER)")
+    c.execute("""CREATE TABLE IF NOT EXISTS reports(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, client_id TEXT, receipt_id INTEGER,
+        kind TEXT, message TEXT, contact TEXT, snapshot TEXT)""")
+
+
+# ---------- identity, rate limits, spend cap ----------
+CID_RE = re.compile(r"^[A-Za-z0-9-]{20,64}$")
+
+
+def cid(x_client_id: str | None = Header(None)) -> str:
+    """Anonymous per-browser ID (random UUID kept in the user's localStorage). Not a login:
+    it only keeps one visitor's receipts separate from another's."""
+    if not x_client_id or not CID_RE.match(x_client_id):
+        raise HTTPException(401, "Missing or invalid client ID. Please reload the page.")
+    return x_client_id
+
+
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def hit(key: str, limit: int, window: int = 3600):
+    now, q = time.time(), _hits[key]
+    while q and q[0] < now - window:
+        q.popleft()
+    if len(q) >= limit:
+        raise HTTPException(429, "Too many requests. Please try again in a while.")
+    q.append(now)
+
+
+def ip_of(request: Request) -> str:
+    if TRUST_PROXY and request.headers.get("x-forwarded-for"):
+        return request.headers["x-forwarded-for"].split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def throttle(request: Request, client: str, name: str, per_client: int, per_ip: int):
+    hit(f"{name}:c:{client}", per_client)
+    hit(f"{name}:ip:{ip_of(request)}", per_ip)
+
+
+def spend_ai():
+    day = date.today().isoformat()
+    with db() as c:
+        c.execute("INSERT INTO usage(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1", (day,))
+        n = c.execute("SELECT n FROM usage WHERE day=?", (day,)).fetchone()[0]
+    if n > DAILY_AI_CAP:
+        raise HTTPException(503, "Our daily capacity has been reached. Please try again tomorrow.")
 
 
 def parse_json(text: str) -> dict:
@@ -63,6 +133,15 @@ def parse_json(text: str) -> dict:
     if a < 0 or b < 0:
         raise ValueError("No JSON found in the response")
     return json.loads(text[a:b + 1])
+
+
+def describe(e) -> str:
+    """Short, user-visible reason for a failed lookup (full error is logged on the server)."""
+    print(f"[lookup error] {type(e).__name__}: {e}")
+    code = getattr(e, "code", None) or getattr(getattr(e, "response", None), "status_code", None)
+    label = " ".join(x for x in [str(code) if code else "", getattr(e, "status", None) or ""] if x)
+    msg = (getattr(e, "message", None) or str(e)).replace("\n", " ")[:220]
+    return f"{label}: {msg}" if label else msg
 
 
 # ---------- 1. Read the receipt ----------
@@ -74,26 +153,33 @@ SCAN_PROMPT = """Read this receipt image. Return JSON only, no explanation, in t
  "total": number or null, "currency": "USD/CAD/EUR/... or null",
  "items": [{"name": "...", "category": "electronics|appliance|clothing|grocery|software|furniture|beauty|other"}]}
 Do not guess: if a field cannot be read, use null. The purchase date is the transaction date,
-not a reprint date or a card expiry date. Use the country to decide date order when possible."""
+not a reprint date or a card expiry date. Use the country to decide date order when possible.
+Ignore and never output personal data such as names, card numbers, phone numbers or loyalty IDs."""
 
 
 @app.post("/api/scan")
-def scan(file: UploadFile = File(...)):
+def scan(request: Request, file: UploadFile = File(...), client_id: str = Depends(cid)):
+    throttle(request, client_id, "scan", per_client=15, per_ip=40)
     if file.content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
         raise HTTPException(415, "Only JPG, PNG, WebP or GIF images are supported.")
+    if int(request.headers.get("content-length") or 0) > 6_500_000:
+        raise HTTPException(413, "Image is too large (max 5 MB).")
     data = file.file.read()
     if len(data) > 5_000_000:
         raise HTTPException(413, "Image is too large (max 5 MB).")
+    spend_ai()
     try:
         resp = generate(
             contents=[types.Part.from_bytes(data=data, mime_type=file.content_type), SCAN_PROMPT],
             config=types.GenerateContentConfig(response_mime_type="application/json"))
         return parse_json(resp.text or "")
     except Exception as e:
-        raise HTTPException(502, f"Could not read the receipt: {e}")
+        raise HTTPException(502, f"Could not read the receipt: {describe(e)}")
 
 
 # ---------- 2. Look up the return policy (official sources, cached) ----------
+STOP_WORDS = {"the", "inc", "llc", "store", "stores", "wholesale", "co", "company"}
+
 POLICY_PROMPT = """Find the CURRENT OFFICIAL return policy of the store "{store}" in country {country}.
 Use only the store's official pages (no forums, blogs, or aggregator sites).
 The receipt contains items in these categories: {cats}. Also look for PRODUCT-SPECIFIC EXCEPTIONS
@@ -108,9 +194,6 @@ Return JSON only:
  "source_url": "URL of the policy page you used",
  "confidence": "high if read directly from the official page, low if unsure"}}
 If you cannot find an official page, return default_days null and confidence low. Never invent numbers."""
-
-
-STOP_WORDS = {"the", "inc", "llc", "store", "stores", "wholesale", "co", "company"}
 
 EXTRACT_PROMPT = """You are reading return-policy pages of the store "__STORE__" (country: __COUNTRY__).
 The receipt has items in these categories: __CATS__.
@@ -156,7 +239,7 @@ def official_pages(store: str, country: str) -> list[dict]:
             seen.append(host)
             clean = host.replace("-", "")
             if tokens and (base in clean or tokens[0] in clean):
-                text = (x.get("raw_content") or x.get("content") or "")
+                text = x.get("raw_content") or x.get("content") or ""
                 if len(text) < 1500:  # only a snippet: try to fetch the full page text
                     try:
                         ext = _tavily("extract", {"urls": [x["url"]]}).get("results", [])
@@ -173,8 +256,6 @@ def official_pages(store: str, country: str) -> list[dict]:
 
 def lookup_policy_tavily(store: str, country: str, items: list) -> dict:
     pages = official_pages(store, country)
-    if not pages:
-        raise RuntimeError("No official policy page found for this store")
     cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
     prompt = (EXTRACT_PROMPT.replace("__STORE__", store).replace("__COUNTRY__", country or "unknown")
               .replace("__CATS__", cats)
@@ -183,6 +264,24 @@ def lookup_policy_tavily(store: str, country: str, items: list) -> dict:
     policy = parse_json(resp.text or "")
     if policy.get("source_url") not in {p["url"] for p in pages}:
         policy["source_url"], policy["confidence"] = None, "low"
+    return policy
+
+
+def lookup_policy_gemini_search(store: str, country: str, items: list) -> dict:
+    cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
+    resp = generate(
+        contents=POLICY_PROMPT.format(store=store, country=country or "unknown", cats=cats),
+        config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]))
+    try:
+        policy = parse_json(resp.text or "")
+    except Exception:
+        policy = {"default_days": None, "exceptions": [], "confidence": "low", "source_url": None}
+    try:  # if Gemini did not actually search the web, do not trust the result
+        grounded = bool(resp.candidates[0].grounding_metadata.grounding_chunks)
+    except Exception:
+        grounded = False
+    if not grounded:
+        policy["confidence"] = "low"
     return policy
 
 
@@ -196,28 +295,8 @@ def lookup_policy(store: str, country: str, items: list) -> dict:
         if age < POLICY_TTL_DAYS and cached.get("confidence") == "high":
             cached["verified_at"] = row["verified_at"][:10]
             return cached
-    if TAVILY_KEY:
-        policy = lookup_policy_tavily(store, country, items)
-        now = datetime.utcnow().isoformat()
-        with db() as c:
-            c.execute("INSERT OR REPLACE INTO policy_cache VALUES(?,?,?)", (key, json.dumps(policy), now))
-        policy["verified_at"] = now[:10]
-        return policy
-    cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
-    resp = generate(
-        contents=POLICY_PROMPT.format(store=store, country=country or "unknown", cats=cats),
-        config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]))
-    try:
-        policy = parse_json(resp.text or "")
-    except Exception:
-        policy = {"default_days": None, "exceptions": [], "confidence": "low", "source_url": None}
-    # If Gemini did not actually search the web (no grounding sources), do not trust the result
-    try:
-        grounded = bool(resp.candidates[0].grounding_metadata.grounding_chunks)
-    except Exception:
-        grounded = False
-    if not grounded:
-        policy["confidence"] = "low"
+    spend_ai()
+    policy = (lookup_policy_tavily if TAVILY_KEY else lookup_policy_gemini_search)(store, country, items)
     now = datetime.utcnow().isoformat()
     with db() as c:
         c.execute("INSERT OR REPLACE INTO policy_cache VALUES(?,?,?)", (key, json.dumps(policy), now))
@@ -247,20 +326,10 @@ def compute(purchase: date, policy: dict, items: list) -> dict:
     if deadline:
         status = "ok"
     elif default is None:
-        # e.g. stores whose standard policy has no time limit (only some categories have deadlines)
         status = "no_limit" if policy.get("no_time_limit") else "unknown"
     else:
         status = "non_returnable"
     return {"deadline": deadline, "status": status, "items": per_item}
-
-
-def describe(e) -> str:
-    """Short, user-visible reason for a failed Gemini call (also logged on the server)."""
-    print(f"[gemini error] {type(e).__name__}: {e}")
-    code = getattr(e, "code", None) or getattr(getattr(e, "response", None), "status_code", None)
-    status = getattr(e, "status", None) or ""
-    msg = (getattr(e, "message", None) or str(e)).replace("\n", " ")[:220]
-    return f"{code or 'error'} {status}: {msg}".strip()
 
 
 def days_left(deadline):
@@ -268,12 +337,32 @@ def days_left(deadline):
 
 
 class ReceiptIn(BaseModel):
-    store: str
+    store: str = Field(min_length=1, max_length=120)
     purchase_date: date
-    country: str | None = None
+    country: str | None = Field(None, max_length=2)
     total: float | None = None
-    currency: str | None = None
-    items: list[dict] = []
+    currency: str | None = Field(None, max_length=8)
+    items: list[dict] = Field(default=[], max_length=60)
+
+
+class ExceptionIn(BaseModel):
+    match: list[str] = Field(max_length=20)
+    days: int | None = Field(None, ge=0, le=730)
+    note: str | None = Field(None, max_length=300)
+
+
+class PolicyIn(BaseModel):
+    default_days: int | None = Field(None, ge=0, le=730)
+    no_time_limit: bool = False
+    conditions: str | None = Field(None, max_length=500)
+    exceptions: list[ExceptionIn] = Field(default=[], max_length=30)
+
+
+class ReportIn(BaseModel):
+    receipt_id: int | None = None
+    kind: Literal["wrong_store", "wrong_date", "wrong_policy", "wrong_deadline", "bug", "other"]
+    message: str = Field(min_length=3, max_length=1000)
+    contact: str | None = Field(None, max_length=200)
 
 
 def serialize(r) -> dict:
@@ -284,43 +373,9 @@ def serialize(r) -> dict:
             "items": result["items"], "days_left": days_left(result["deadline"])}
 
 
-@app.post("/api/receipts")
-def create_receipt(body: ReceiptIn):
-    if body.purchase_date > date.today():
-        raise HTTPException(422, "The purchase date cannot be in the future.")
-    try:
-        policy = lookup_policy(body.store, body.country or "", body.items)
-    except Exception as e:
-        # Fallback mode: still save the receipt; the user can enter the policy by hand
-        policy = {"default_days": None, "exceptions": [], "confidence": "unverified",
-                  "lookup_error": describe(e)}
-    result = compute(body.purchase_date, policy, body.items)
+def get_row(rid: int, client_id: str):
     with db() as c:
-        cur = c.execute(
-            "INSERT INTO receipts(store,purchase_date,country,total,currency,items,policy,result,created_at)"
-            " VALUES(?,?,?,?,?,?,?,?,?)",
-            (body.store, body.purchase_date.isoformat(), body.country, body.total, body.currency,
-             json.dumps(body.items), json.dumps(policy), json.dumps(result), datetime.utcnow().isoformat()))
-        row = c.execute("SELECT * FROM receipts WHERE id=?", (cur.lastrowid,)).fetchone()
-    return serialize(row)
-
-
-class ExceptionIn(BaseModel):
-    match: list[str]
-    days: int | None = Field(None, ge=0, le=730)
-    note: str | None = None
-
-
-class PolicyIn(BaseModel):
-    default_days: int | None = Field(None, ge=0, le=730)
-    no_time_limit: bool = False
-    conditions: str | None = None
-    exceptions: list[ExceptionIn] = []
-
-
-def get_row(rid: int):
-    with db() as c:
-        row = c.execute("SELECT * FROM receipts WHERE id=?", (rid,)).fetchone()
+        row = c.execute("SELECT * FROM receipts WHERE id=? AND client_id=?", (rid, client_id)).fetchone()
     if not row:
         raise HTTPException(404, "Receipt not found")
     return row
@@ -335,10 +390,36 @@ def store_policy(rid: int, row, policy: dict) -> dict:
     return serialize(new)
 
 
+@app.post("/api/receipts")
+def create_receipt(request: Request, body: ReceiptIn, client_id: str = Depends(cid)):
+    throttle(request, client_id, "policy", per_client=30, per_ip=60)
+    if body.purchase_date > date.today():
+        raise HTTPException(422, "The purchase date cannot be in the future.")
+    with db() as c:
+        if c.execute("SELECT COUNT(*) FROM receipts WHERE client_id=?", (client_id,)).fetchone()[0] >= MAX_RECEIPTS_PER_USER:
+            raise HTTPException(409, "You've reached the receipt limit. Delete some old receipts first.")
+    try:
+        policy = lookup_policy(body.store, body.country or "", body.items)
+    except Exception as e:
+        # Fallback mode: still save the receipt; the user can enter the policy by hand
+        policy = {"default_days": None, "exceptions": [], "confidence": "unverified",
+                  "lookup_error": describe(e)}
+    result = compute(body.purchase_date, policy, body.items)
+    with db() as c:
+        cur = c.execute(
+            "INSERT INTO receipts(store,purchase_date,country,total,currency,items,policy,result,created_at,client_id)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (body.store, body.purchase_date.isoformat(), body.country, body.total, body.currency,
+             json.dumps(body.items), json.dumps(policy), json.dumps(result),
+             datetime.utcnow().isoformat(), client_id))
+        row = c.execute("SELECT * FROM receipts WHERE id=?", (cur.lastrowid,)).fetchone()
+    return serialize(row)
+
+
 @app.put("/api/receipts/{rid}/policy")
-def set_policy(rid: int, body: PolicyIn):
+def set_policy(rid: int, body: PolicyIn, client_id: str = Depends(cid)):
     """Manual policy entry/edit. Marked confidence='manual' so the UI never presents it as verified."""
-    row = get_row(rid)
+    row = get_row(rid, client_id)
     old = json.loads(row["policy"])
     policy = {"default_days": body.default_days, "no_time_limit": body.no_time_limit,
               "counted_from": "purchase",
@@ -351,9 +432,10 @@ def set_policy(rid: int, body: PolicyIn):
 
 
 @app.post("/api/receipts/{rid}/recheck")
-def recheck(rid: int):
+def recheck(request: Request, rid: int, client_id: str = Depends(cid)):
     """Retry the official lookup (e.g. after the API quota resets)."""
-    row = get_row(rid)
+    throttle(request, client_id, "policy", per_client=30, per_ip=60)
+    row = get_row(rid, client_id)
     old = json.loads(row["policy"])
     try:
         policy = lookup_policy(row["store"], row["country"] or "", json.loads(row["items"]))
@@ -365,40 +447,97 @@ def recheck(rid: int):
 
 
 @app.get("/api/receipts")
-def list_receipts():
+def list_receipts(client_id: str = Depends(cid)):
     with db() as c:
-        rows = c.execute("SELECT * FROM receipts").fetchall()
+        rows = c.execute("SELECT * FROM receipts WHERE client_id=?", (client_id,)).fetchall()
     out = [serialize(r) for r in rows]
     # soonest deadline first; receipts without a deadline go last
     return sorted(out, key=lambda r: (r["days_left"] is None, r["days_left"] if r["days_left"] is not None else 0))
 
 
 @app.delete("/api/receipts/{rid}")
-def delete_receipt(rid: int):
+def delete_receipt(rid: int, client_id: str = Depends(cid)):
     with db() as c:
-        c.execute("DELETE FROM receipts WHERE id=?", (rid,))
+        c.execute("DELETE FROM receipts WHERE id=? AND client_id=?", (rid, client_id))
     return {"ok": True}
 
 
 # ---------- 4. Reminders: calendar (.ics) export, alerts 7, 3 and 1 days before ----------
+def ics_safe(text: str) -> str:
+    return re.sub(r"[\r\n,;\\]", " ", text or "")[:100]
+
+
 @app.get("/api/receipts/{rid}/ics")
-def ics(rid: int):
-    with db() as c:
-        row = c.execute("SELECT * FROM receipts WHERE id=?", (rid,)).fetchone()
-    if not row:
-        raise HTTPException(404, "Receipt not found")
-    r = serialize(row)
+def ics(rid: int, client_id: str = Depends(cid)):
+    r = serialize(get_row(rid, client_id))
     if not r["deadline"]:
         raise HTTPException(409, "This receipt has no return deadline.")
-    d = date.fromisoformat(r["deadline"])
+    d, store = date.fromisoformat(r["deadline"]), ics_safe(r["store"])
     alarms = "".join(
-        f"BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:{n} day(s) left to return your {r['store']} purchase\r\nTRIGGER:-P{n}D\r\nEND:VALARM\r\n"
+        f"BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:{n} day(s) left to return your {store} purchase\r\nTRIGGER:-P{n}D\r\nEND:VALARM\r\n"
         for n in (7, 3, 1))
     body = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ReturnGuard//EN\r\nBEGIN:VEVENT\r\n"
             f"UID:returnguard-{rid}@local\r\nDTSTAMP:{datetime.utcnow():%Y%m%dT%H%M%SZ}\r\n"
             f"DTSTART;VALUE=DATE:{d:%Y%m%d}\r\nDTEND;VALUE=DATE:{d + timedelta(days=1):%Y%m%d}\r\n"
-            f"SUMMARY:Return deadline - {r['store']}\r\n"
+            f"SUMMARY:Return deadline - {store}\r\n"
             "DESCRIPTION:Estimated deadline. Please confirm with the store before returning.\r\n"
             f"{alarms}END:VEVENT\r\nEND:VCALENDAR\r\n")
     return Response(body, media_type="text/calendar; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="return-{rid}.ics"'})
+
+
+# ---------- 5. Error reports, data export/deletion, admin ----------
+@app.post("/api/reports")
+def create_report(request: Request, body: ReportIn, client_id: str = Depends(cid)):
+    """User reports a wrong store/date/policy/deadline or a bug. A snapshot of the receipt's
+    extracted data (never the photo) is attached so the problem can be reproduced."""
+    throttle(request, client_id, "report", per_client=10, per_ip=30)
+    snapshot = None
+    if body.receipt_id is not None:
+        r = serialize(get_row(body.receipt_id, client_id))
+        snapshot = json.dumps({k: r[k] for k in ("store", "purchase_date", "policy", "deadline", "status", "items")})
+    with db() as c:
+        c.execute("INSERT INTO reports(created_at,client_id,receipt_id,kind,message,contact,snapshot) VALUES(?,?,?,?,?,?,?)",
+                  (datetime.utcnow().isoformat(), client_id, body.receipt_id, body.kind,
+                   body.message.strip(), (body.contact or "").strip() or None, snapshot))
+    return {"ok": True}
+
+
+@app.get("/api/me/export")
+def export_me(client_id: str = Depends(cid)):
+    with db() as c:
+        receipts = [serialize(r) for r in c.execute("SELECT * FROM receipts WHERE client_id=?", (client_id,))]
+        reports = [dict(r) for r in c.execute(
+            "SELECT created_at,receipt_id,kind,message,contact FROM reports WHERE client_id=?", (client_id,))]
+    return Response(json.dumps({"receipts": receipts, "reports": reports}, indent=2),
+                    media_type="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="returnguard-data.json"'})
+
+
+@app.delete("/api/me")
+def delete_me(client_id: str = Depends(cid)):
+    """Erase everything stored for this browser: receipts and error reports."""
+    with db() as c:
+        c.execute("DELETE FROM receipts WHERE client_id=?", (client_id,))
+        c.execute("DELETE FROM reports WHERE client_id=?", (client_id,))
+    return {"ok": True}
+
+
+@app.get("/api/admin/reports")
+def admin_reports(x_admin_token: str | None = Header(None)):
+    if not ADMIN_TOKEN or not x_admin_token or not secrets.compare_digest(x_admin_token, ADMIN_TOKEN):
+        raise HTTPException(404, "Not found")
+    with db() as c:
+        rows = c.execute("SELECT id,created_at,receipt_id,kind,message,contact,snapshot FROM reports "
+                         "ORDER BY id DESC LIMIT 200").fetchall()
+    return [{**dict(r), "snapshot": json.loads(r["snapshot"]) if r["snapshot"] else None} for r in rows]
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+# Serve the built frontend (npm run build) from the same server; must stay last.
+if STATIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="web")
