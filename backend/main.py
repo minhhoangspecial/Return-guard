@@ -1,4 +1,5 @@
 """ReturnGuard API: read receipt -> look up return policy -> compute deadline -> remind."""
+import html as htmllib
 import json, os, re, secrets, sqlite3, time
 from collections import defaultdict, deque
 from datetime import date, datetime, timedelta
@@ -10,7 +11,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from google import genai
 from google.genai import errors, types
@@ -28,6 +29,7 @@ ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 DAILY_AI_CAP = int(os.getenv("DAILY_AI_CAP", "500"))
 TRUST_PROXY = os.getenv("TRUST_PROXY") == "1"
+SITE_URL = os.getenv("SITE_URL", "").rstrip("/")  # e.g. https://returnguard.com (used for canonical URLs + sitemap)
 STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
 POLICY_TTL_DAYS = 30   # re-check a store's policy after this many days
 MAX_RECEIPTS_PER_USER = 200
@@ -56,6 +58,8 @@ app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["*"],
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     resp = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        resp.headers["X-Robots-Tag"] = "noindex"  # API responses must never be indexed
     resp.headers.update({
         "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
         "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -182,7 +186,7 @@ STOP_WORDS = {"the", "inc", "llc", "store", "stores", "wholesale", "co", "compan
 
 POLICY_PROMPT = """Find the CURRENT OFFICIAL return policy of the store "{store}" in country {country}.
 Use only the store's official pages (no forums, blogs, or aggregator sites).
-The receipt contains items in these categories: {cats}. Also look for PRODUCT-SPECIFIC EXCEPTIONS
+Categories of interest: {cats}. List ALL product-specific exceptions the page mentions, not only these. Look for PRODUCT-SPECIFIC EXCEPTIONS
 (e.g. electronics, large appliances, opened software, clearance items, food) and membership-tier benefits.
 Return JSON only:
 {{"default_days": standard return window in days, or null if not found,
@@ -196,7 +200,7 @@ Return JSON only:
 If you cannot find an official page, return default_days null and confidence low. Never invent numbers."""
 
 EXTRACT_PROMPT = """You are reading return-policy pages of the store "__STORE__" (country: __COUNTRY__).
-The receipt has items in these categories: __CATS__.
+Categories of interest: __CATS__. List ALL product-specific exceptions the page mentions, not only these.
 Use ONLY the page text below. Do not use outside knowledge. If the text does not state a number, use null.
 Return JSON only:
 {"default_days": standard return window in days or null,
@@ -256,7 +260,7 @@ def official_pages(store: str, country: str) -> list[dict]:
 
 def lookup_policy_tavily(store: str, country: str, items: list) -> dict:
     pages = official_pages(store, country)
-    cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
+    cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "any"
     prompt = (EXTRACT_PROMPT.replace("__STORE__", store).replace("__COUNTRY__", country or "unknown")
               .replace("__CATS__", cats)
               .replace("__PAGES__", "\n\n".join(f"URL: {p['url']}\n{p['text']}" for p in pages)))
@@ -271,7 +275,7 @@ def lookup_policy_tavily(store: str, country: str, items: list) -> dict:
 
 
 def lookup_policy_gemini_search(store: str, country: str, items: list) -> dict:
-    cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "other"
+    cats = ", ".join(sorted({i.get("category", "other") for i in items})) or "any"
     resp = generate(
         contents=POLICY_PROMPT.format(store=store, country=country or "unknown", cats=cats),
         config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]))
@@ -288,8 +292,16 @@ def lookup_policy_gemini_search(store: str, country: str, items: list) -> dict:
     return policy
 
 
+def clean_store(name: str) -> str:
+    """Keep letters, digits and a few punctuation marks: the name goes into web searches and prompts."""
+    return re.sub(r"\s+", " ", re.sub(r"[^\w &'’.,\-]", " ", name or "")).strip()[:80]
+
+
 def lookup_policy(store: str, country: str, items: list) -> dict:
-    key = f"v2|{store.strip().lower()}|{(country or '').upper()}"
+    store = clean_store(store)
+    if len(store) < 2:
+        raise ValueError("Please enter a store name")
+    key = f"v3|{store.lower()}|{(country or '').upper()}"
     with db() as c:
         row = c.execute("SELECT * FROM policy_cache WHERE key=?", (key,)).fetchone()
     if row:
@@ -449,6 +461,27 @@ def recheck(request: Request, rid: int, client_id: str = Depends(cid)):
     return store_policy(rid, row, policy)
 
 
+class LookupIn(BaseModel):
+    store: str = Field(min_length=2, max_length=80)
+    country: str | None = Field(None, max_length=2)
+
+
+@app.post("/api/policy/lookup")
+def policy_lookup(request: Request, body: LookupIn, client_id: str = Depends(cid)):
+    """Look up a store's return policy without a receipt. Nothing is saved except the shared policy cache."""
+    throttle(request, client_id, "policy", per_client=30, per_ip=60)
+    country = (body.country or "").upper()
+    try:
+        policy = lookup_policy(body.store, country, [])
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Could not look up the policy: {describe(e)}")
+    return {"store": clean_store(body.store), "country": country, "policy": policy}
+
+
 @app.get("/api/receipts")
 def list_receipts(client_id: str = Depends(cid)):
     with db() as c:
@@ -539,6 +572,82 @@ def admin_reports(x_admin_token: str | None = Header(None)):
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+# ---------- SEO: per-page <head>, robots.txt, sitemap.xml ----------
+SEO_PAGES = {
+    "/": ("ReturnGuard – Return Deadline Tracker for Your Receipts",
+          "Snap a receipt and see how long you have to return an item. ReturnGuard reads the date and store, "
+          "checks the store's return policy and reminds you in time."),
+    "/disclaimer": ("Disclaimer – ReturnGuard",
+                    "ReturnGuard gives estimated return deadlines only. Read what the estimates can and cannot tell you."),
+    "/terms": ("Terms of Use – ReturnGuard", "The terms for using ReturnGuard."),
+    "/privacy": ("Privacy Policy – ReturnGuard",
+                 "What ReturnGuard collects from your receipts, who processes it and how to delete it."),
+}
+
+
+def seo_head(path: str) -> str:
+    title, desc = SEO_PAGES[path]
+    e = htmllib.escape
+    tags = [
+        f"<title>{e(title)}</title>",
+        f'<meta name="description" content="{e(desc)}" />',
+        '<meta name="robots" content="index,follow,max-image-preview:large" />',
+        '<meta property="og:type" content="website" />',
+        '<meta property="og:site_name" content="ReturnGuard" />',
+        f'<meta property="og:title" content="{e(title)}" />',
+        f'<meta property="og:description" content="{e(desc)}" />',
+        '<meta name="twitter:card" content="summary_large_image" />',
+        f'<meta name="twitter:title" content="{e(title)}" />',
+        f'<meta name="twitter:description" content="{e(desc)}" />',
+    ]
+    if SITE_URL:
+        url = SITE_URL + ("" if path == "/" else path)
+        tags += [f'<link rel="canonical" href="{e(url)}" />', f'<meta property="og:url" content="{e(url)}" />',
+                 f'<meta property="og:image" content="{e(SITE_URL)}/og-image.png" />',
+                 f'<meta name="twitter:image" content="{e(SITE_URL)}/og-image.png" />']
+        if path == "/":
+            ld = {"@context": "https://schema.org", "@type": "WebApplication", "name": "ReturnGuard",
+                  "url": SITE_URL, "description": desc, "applicationCategory": "UtilitiesApplication",
+                  "operatingSystem": "Any (web browser)"}
+            tags.append('<script type="application/ld+json">' + json.dumps(ld).replace("</", "<\\/") + "</script>")
+    return "\n    ".join(tags)
+
+
+def make_page(path: str):
+    def page():
+        f = STATIC_DIR / "index.html"
+        if not f.is_file():
+            raise HTTPException(404, "Frontend not built")
+        doc = f.read_text(encoding="utf-8")
+        doc = re.sub(r"<title>.*?</title>", "", doc, flags=re.S)
+        doc = re.sub(r'<meta name="description"[^>]*>', "", doc)
+        doc = doc.replace("</head>", "    " + seo_head(path) + "\n  </head>", 1)
+        return HTMLResponse(doc, headers={"Cache-Control": "no-cache"})
+    return page
+
+
+for _path in SEO_PAGES:  # served by the app so each URL gets its own title/description/canonical
+    app.add_api_route(_path, make_page(_path), methods=["GET"], include_in_schema=False)
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots():
+    lines = ["User-agent: *", "Allow: /", "Disallow: /api/"]
+    if SITE_URL:
+        lines.append(f"Sitemap: {SITE_URL}/sitemap.xml")
+    return PlainTextResponse("\n".join(lines) + "\n")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap():
+    if not SITE_URL:
+        raise HTTPException(404, "SITE_URL is not set")
+    urls = "".join(f"<url><loc>{htmllib.escape(SITE_URL + ('' if p == '/' else p))}</loc></url>" for p in SEO_PAGES)
+    return Response('<?xml version="1.0" encoding="UTF-8"?>'
+                    f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
+                    media_type="application/xml")
 
 
 # Serve the built frontend (npm run build) from the same server; must stay last.

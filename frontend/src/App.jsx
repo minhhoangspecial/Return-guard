@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api, downloadFile } from "./api.js";
-import { LegalModal } from "./Legal.jsx";
+import { HowItWorks, Faq } from "./Content.jsx";
 import { ReportModal } from "./ReportModal.jsx";
 import { Logo } from "./Logo.jsx";
+import { StoreLookup } from "./StoreLookup.jsx";
 
 const fmt = (iso) =>
   iso
@@ -394,8 +395,8 @@ function Card({ r, onDelete, onChanged, onReport }) {
 export default function App() {
   const [list, setList] = useState([]);
   const [scan, setScan] = useState(null);
+  const [mode, setMode] = useState("scan");
   const [accepted, setAccepted] = useState(() => localStorage.getItem("rg_consent_v1") === "1");
-  const [legal, setLegal] = useState(null);
   const [reporting, setReporting] = useState(null);
   const [perm, setPerm] = useState(typeof Notification !== "undefined" ? Notification.permission : "denied");
 
@@ -443,9 +444,9 @@ export default function App() {
             Your receipt photo is processed by Google Gemini to read it and is not stored by us.
           </p>
           <p className="mt-2">
-            <button className="underline" onClick={() => setLegal("disclaimer")}>Disclaimer</button>{" · "}
-            <button className="underline" onClick={() => setLegal("privacy")}>Privacy</button>{" · "}
-            <button className="underline" onClick={() => setLegal("terms")}>Terms</button>
+            <a className="underline" href="/disclaimer" target="_blank" rel="noopener">Disclaimer</a>{" · "}
+            <a className="underline" href="/privacy" target="_blank" rel="noopener">Privacy</a>{" · "}
+            <a className="underline" href="/terms" target="_blank" rel="noopener">Terms</a>
           </p>
           <button onClick={() => { localStorage.setItem("rg_consent_v1", "1"); setAccepted(true); }}
                   className="mt-3 w-full rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700 sm:w-auto">
@@ -455,7 +456,15 @@ export default function App() {
       )}
 
       <div className="space-y-4">
-        {scan ? (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1 text-sm font-medium" role="tablist" aria-label="How do you want to start?">
+          {[["scan", "Scan a receipt"], ["store", "Look up a store"]].map(([k, t]) => (
+            <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)}
+                    className={`rounded-lg px-3 py-2 text-center ${mode === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{t}</button>
+          ))}
+        </div>
+        {mode === "store" ? (
+          <StoreLookup onTracked={load} onReport={() => setReporting({})} />
+        ) : scan ? (
           <Review scan={scan} onCancel={() => setScan(null)} onSaved={() => { setScan(null); load(); }} />
         ) : (
           <Upload onScanned={setScan} disabled={!accepted} />
@@ -467,15 +476,18 @@ export default function App() {
         )}
       </div>
 
+      <HowItWorks />
+      <Faq />
+
       <footer className="mt-10 border-t border-slate-200 pt-6 text-center text-xs text-slate-500 sm:text-left">
         <p>
           ReturnGuard provides estimates only, not legal advice. Store policies change and each store makes the final
           decision. Always confirm with the store before returning an item. Not affiliated with any store.
         </p>
         <div className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-3 sm:justify-start">
-          <button className="underline" onClick={() => setLegal("disclaimer")}>Disclaimer</button>
-          <button className="underline" onClick={() => setLegal("terms")}>Terms</button>
-          <button className="underline" onClick={() => setLegal("privacy")}>Privacy</button>
+          <a className="underline" href="/disclaimer">Disclaimer</a>
+          <a className="underline" href="/terms">Terms</a>
+          <a className="underline" href="/privacy">Privacy</a>
           <button className="underline" onClick={() => setReporting({})}>Report a problem</button>
           <button className="underline" onClick={() => downloadFile("/api/me/export", "returnguard-data.json").catch((e) => alert(e.message))}>Export my data</button>
           <button className="underline" onClick={async () => {
@@ -487,7 +499,6 @@ export default function App() {
         </div>
       </footer>
 
-      {legal && <LegalModal kind={legal} onClose={() => setLegal(null)} />}
       {reporting && <ReportModal receipt={reporting.id ? reporting : null} onClose={() => setReporting(null)} />}
     </div>
   );
