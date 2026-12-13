@@ -3,10 +3,5 @@
 @tailwind utilities;
 
 /* Mobile safety nets: no sideways scrolling, no automatic text inflation */
-html {
-    -webkit-text-size-adjust: 100%;
-}
-
-body {
-    overflow-x: hidden;
-}
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }

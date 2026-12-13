@@ -264,6 +264,9 @@ def lookup_policy_tavily(store: str, country: str, items: list) -> dict:
     policy = parse_json(resp.text or "")
     if policy.get("source_url") not in {p["url"] for p in pages}:
         policy["source_url"], policy["confidence"] = None, "low"
+    policy["checked_urls"] = [p["url"] for p in pages]  # let the user open and read them
+    if policy.get("default_days") is None and not policy.get("no_time_limit") and not policy.get("exceptions"):
+        policy["lookup_note"] = "We found pages on the store's website, but they don't state a clear return window."
     return policy
 
 

@@ -43,9 +43,9 @@ export function ReportModal({ receipt, onClose }) {
 
   const field = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200";
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
          onClick={onClose} role="dialog" aria-modal="true" aria-label="Report a problem">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-6 text-sm shadow-xl sm:rounded-2xl"
+      <div className="mx-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 text-sm shadow-xl sm:p-6"
            onClick={(e) => e.stopPropagation()}>
         {done ? (
           <>

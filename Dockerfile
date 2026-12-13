@@ -8,7 +8,8 @@ COPY frontend/ ./
 ARG VITE_OPERATOR_NAME="Your Name or Company"
 ARG VITE_CONTACT_EMAIL="you@example.com"
 ARG VITE_JURISDICTION="Your State/Province, Country"
-RUN npm run build
+# Remove any node_modules copied from a developer machine (Windows binaries break on Linux)
+RUN rm -rf node_modules dist && npm install --no-audit --no-fund && npm run build
 
 FROM python:3.12-slim
 WORKDIR /app
