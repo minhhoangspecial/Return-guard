@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 3.5 55 11.5v18.2c0 14.6-9.6 25-23 31-13.4-6-23-16.4-23-31V11.5z" fill="url(#g)"/>
+  <!-- return arrow: open circular arc with arrowhead -->
+  <path d="M41.5 25.2A12.2 12.2 0 1 0 43.8 33" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M43.6 17.6v9.8h-9.8z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+</svg>
