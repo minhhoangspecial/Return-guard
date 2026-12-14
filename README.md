@@ -10,6 +10,7 @@ python -m venv .venv && .venv\Scripts\activate      # macOS/Linux: source .venv/
 pip install -r requirements.txt
 copy .env.example .env                              # macOS/Linux: cp ...; then fill in the keys
 python -m uvicorn main:app --reload --port 8000
+python -m unittest discover -s tests -v             # run backend tests
 
 # frontend (second terminal)
 cd frontend
@@ -24,6 +25,28 @@ npm run dev                                         # http://localhost:5173
 - Policy panel next to every result: window, exceptions, conditions, source link, check date.
 - Reminders: `.ics` calendar file (7/3/1 days before) + browser notifications.
 - **Public-release features:** per-browser data isolation (anonymous ID), rate limits, daily AI-call cap, first-visit consent, Disclaimer / Terms / Privacy pages, "Report a problem" (stored with a snapshot of the receipt data), export-my-data, delete-my-data, security headers.
+
+## Architecture & conventions
+### Backend (`backend/app/`)
+- `factory.py` — FastAPI app factory (`create_app`). Validates `GEMINI_API_KEY` on startup, initializes SQLite, registers error handlers, middleware, routers, and mounts `frontend/dist` last.
+- `core/` — centralized configuration (`config.py` via `get_settings()` / `override_settings()`), domain exceptions & logging (`errors.py`), security headers (`middleware.py`), rate limiting (`rate_limit.py`), and client/admin header checks (`security.py`).
+- `clients/` — external API wrappers encapsulating SDK and HTTP details (`gemini_client.py`, `tavily_client.py`).
+- `services/` — pure business logic (`scan_service`, `policy_service`, `receipt_service`, `deadline_service`, `calendar_service`, `report_service`, `privacy_service`, `seo_service`, `usage_service`).
+- `repositories/` & `db/` — SQLite bootstrap (`database.py`) and table-focused query modules (`receipt_repo`, `policy_cache_repo`, `report_repo`, `usage_repo`).
+- `routers/` — thin HTTP routes (`health`, `scan`, `receipts`, `policies`, `reports`, `privacy`, `admin`, `seo`) plus `error_handlers.py`, which translates domain `AppError` exceptions to HTTP status codes.
+- `schemas/`, `prompts/`, `utils/` — Pydantic request schemas, LLM prompt templates, and pure parsing/sanitization helpers.
+- `tests/` — `unittest` suite (`python -m unittest discover -s tests -v`).
+
+### Frontend (`frontend/src/`)
+- `App.jsx` — thin top-level layout wiring custom hooks and feature components.
+- `components/` — grouped by domain (`common/`, `layout/`, `legal/`, `lookup/`, `marketing/`, `receipt/`, `report/`).
+- `hooks/` — stateful workflows (`useReceipts`, `useConsent`, `useDeadlineNotifications`, `useEscapeKey`).
+- `services/` & `utils/` — HTTP transport (`httpClient.js`), per-feature API modules (`receiptApi`, `policyApi`, `reportApi`, `privacyApi`), and formatting/policy helpers.
+
+### Conventions
+- **Layer boundaries:** `services/` do not import FastAPI (`HTTPException`, `UploadFile`) or provider SDKs (`google.genai.types`). External SDK details live in `clients/`; services raise `AppError` subclasses from `app.core.errors`; `routers/error_handlers.py` maps them to HTTP responses.
+- **Configuration:** always read runtime settings through `get_settings()` so tests can override configuration cleanly without patching individual modules.
+- **Logging & line endings:** use Python's `logging` module (no `print` in app code). `.gitattributes` enforces `LF` line endings across OSes.
 
 ## Reading error reports
 Set `ADMIN_TOKEN` in `backend/.env` (a long random string), then:

@@ -3,9 +3,8 @@ import html as htmllib
 import json
 import re
 
-from fastapi import HTTPException
-
-from app.core.config import settings
+from app.core.config import get_settings
+from app.core.errors import NotFoundError
 
 SEO_PAGES: dict[str, tuple[str, str]] = {
     "/": (
@@ -46,7 +45,7 @@ def build_json_ld_webapp(site_url: str, description: str) -> str:
 def build_seo_head(path: str, site_url: str | None = None) -> str:
     """Generate per-route title, meta, OpenGraph, Twitter, canonical, and JSON-LD tags."""
     title, description = SEO_PAGES[path]
-    resolved_site_url = settings.site_url if site_url is None else site_url
+    resolved_site_url = get_settings().site_url if site_url is None else site_url
     escape = htmllib.escape
 
     tags = [
@@ -79,9 +78,9 @@ def build_seo_head(path: str, site_url: str | None = None) -> str:
 
 def render_seo_html(path: str) -> str:
     """Inject route-specific SEO head tags into the built frontend index.html."""
-    index_file = settings.static_dir / "index.html"
+    index_file = get_settings().static_dir / "index.html"
     if not index_file.is_file():
-        raise HTTPException(404, "Frontend not built")
+        raise NotFoundError("Frontend not built")
     document = index_file.read_text(encoding="utf-8")
     document = re.sub(r"<title>.*?</title>", "", document, flags=re.S)
     document = re.sub(r'<meta name="description"[^>]*>', "", document)
@@ -89,7 +88,7 @@ def render_seo_html(path: str) -> str:
 
 
 def build_robots_txt(site_url: str | None = None) -> str:
-    resolved_site_url = settings.site_url if site_url is None else site_url
+    resolved_site_url = get_settings().site_url if site_url is None else site_url
     lines = ["User-agent: *", "Allow: /", "Disallow: /api/"]
     if resolved_site_url:
         lines.append(f"Sitemap: {resolved_site_url}/sitemap.xml")
@@ -97,9 +96,9 @@ def build_robots_txt(site_url: str | None = None) -> str:
 
 
 def build_sitemap_xml(site_url: str | None = None) -> str:
-    resolved_site_url = settings.site_url if site_url is None else site_url
+    resolved_site_url = get_settings().site_url if site_url is None else site_url
     if not resolved_site_url:
-        raise HTTPException(404, "SITE_URL is not set")
+        raise NotFoundError("SITE_URL is not set")
     url_entries = "".join(
         f"<url><loc>{htmllib.escape(resolved_site_url + ('' if path == '/' else path))}</loc></url>"
         for path in SEO_PAGES

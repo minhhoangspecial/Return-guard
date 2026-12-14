@@ -3,7 +3,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 import sqlite3
 
-from app.core.config import settings
+from app.core.config import get_settings
 
 SCHEMA_STATEMENTS = (
     """CREATE TABLE IF NOT EXISTS receipts(
@@ -37,7 +37,7 @@ SCHEMA_STATEMENTS = (
 @contextmanager
 def get_connection(db_path: str | None = None) -> Iterator[sqlite3.Connection]:
     """Open a SQLite connection with dict-like Row access, commit/rollback, and always close."""
-    conn = sqlite3.connect(db_path or settings.db_path)
+    conn = sqlite3.connect(db_path or get_settings().db_path)
     conn.row_factory = sqlite3.Row
     try:
         with conn:

@@ -1,4 +1,6 @@
 """Centralized environment configuration and application constants."""
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -62,4 +64,29 @@ def load_settings() -> Settings:
     )
 
 
-settings = load_settings()
+_settings: Settings | None = None
+
+
+def get_settings() -> Settings:
+    """Return the active Settings instance, loading from environment on first access."""
+    global _settings
+    if _settings is None:
+        _settings = load_settings()
+    return _settings
+
+
+def set_settings(new_settings: Settings | None) -> None:
+    """Replace (or reset when None) the active Settings instance."""
+    global _settings
+    _settings = new_settings
+
+
+@contextmanager
+def override_settings(new_settings: Settings) -> Iterator[Settings]:
+    """Temporarily replace the active Settings for the duration of a context block."""
+    previous = _settings
+    set_settings(new_settings)
+    try:
+        yield new_settings
+    finally:
+        set_settings(previous)
