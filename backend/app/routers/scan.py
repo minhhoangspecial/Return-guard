@@ -1,9 +1,10 @@
 """Receipt OCR scanning endpoint."""
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 
+from app.core.config import MAX_UPLOAD_BYTES
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import require_client_id
-from app.services.scan_service import scan_receipt_image
+from app.services import scan_service
 
 router = APIRouter(prefix="/api", tags=["scan"])
 
@@ -15,4 +16,7 @@ def scan_receipt(
     client_id: str = Depends(require_client_id),
 ):
     enforce_rate_limit(request, client_id, "scan", per_client=15, per_ip=40)
-    return scan_receipt_image(file, content_length_header=request.headers.get("content-length"))
+    content_length = request.headers.get("content-length")
+    scan_service.validate_upload_metadata(file.content_type, content_length_header=content_length)
+    image_bytes = file.file.read(MAX_UPLOAD_BYTES + 1)
+    return scan_service.scan_receipt_image(image_bytes, file.content_type)

@@ -2,11 +2,10 @@
 from datetime import datetime, timezone
 import json
 
-from google.genai import types
-
-from app.clients.gemini_client import generate_content_with_retry
+from app.clients.gemini_client import generate_json_text, generate_with_google_search
 from app.clients.tavily_client import find_official_policy_pages
-from app.core.config import POLICY_TTL_DAYS, settings
+from app.core.config import POLICY_TTL_DAYS, get_settings
+from app.core.errors import AppError, ExternalServiceError, ValidationError, describe_external_error
 from app.prompts.policy_prompts import build_gemini_search_prompt, build_tavily_extract_prompt
 from app.repositories import policy_cache_repo
 from app.services.usage_service import enforce_daily_ai_cap
@@ -48,36 +47,22 @@ def _verify_tavily_policy_source(policy: dict, pages: list[dict]) -> dict:
 
 def lookup_policy_via_tavily(store: str, country: str, items: list[dict]) -> dict:
     """Fetch official store pages with Tavily and extract policy JSON strictly from page text."""
-    pages = find_official_policy_pages(store, country, settings.tavily_api_key or "")
+    pages = find_official_policy_pages(store, country, get_settings().tavily_api_key or "")
     prompt = build_tavily_extract_prompt(store, country, items, pages)
-    response = generate_content_with_retry(
-        contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json"),
-    )
-    policy = extract_json_object(response.text or "")
+    raw_text = generate_json_text(prompt)
+    policy = extract_json_object(raw_text)
     return _verify_tavily_policy_source(policy, pages)
-
-
-def _is_gemini_response_grounded(response) -> bool:
-    """Return True only when Gemini returned Google Search grounding chunks."""
-    try:
-        return bool(response.candidates[0].grounding_metadata.grounding_chunks)
-    except Exception:
-        return False
 
 
 def lookup_policy_via_gemini_search(store: str, country: str, items: list[dict]) -> dict:
     """Fallback lookup using Gemini's built-in Google Search grounding tool."""
     prompt = build_gemini_search_prompt(store, country, items)
-    response = generate_content_with_retry(
-        contents=prompt,
-        config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]),
-    )
+    response = generate_with_google_search(prompt)
     try:
-        policy = extract_json_object(response.text or "")
+        policy = extract_json_object(response.text)
     except Exception:
         policy = {"default_days": None, "exceptions": [], "confidence": "low", "source_url": None}
-    if not _is_gemini_response_grounded(response):
+    if not response.grounded:
         policy["confidence"] = "low"
     return policy
 
@@ -86,7 +71,7 @@ def lookup_policy(store: str, country: str, items: list[dict]) -> dict:
     """Resolve a store's return policy from cache or live official-source lookup."""
     normalized_store = clean_store_name(store)
     if len(normalized_store) < 2:
-        raise ValueError("Please enter a store name")
+        raise ValidationError("Please enter a store name")
 
     cache_key = build_policy_cache_key(normalized_store, country)
     cached = load_fresh_cached_policy(cache_key)
@@ -94,8 +79,13 @@ def lookup_policy(store: str, country: str, items: list[dict]) -> dict:
         return cached
 
     enforce_daily_ai_cap()
-    fetcher = lookup_policy_via_tavily if settings.tavily_api_key else lookup_policy_via_gemini_search
-    policy = fetcher(normalized_store, country, items)
+    fetcher = lookup_policy_via_tavily if get_settings().tavily_api_key else lookup_policy_via_gemini_search
+    try:
+        policy = fetcher(normalized_store, country, items)
+    except AppError:
+        raise
+    except Exception as exc:
+        raise ExternalServiceError(describe_external_error(exc)) from exc
 
     now_iso = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     policy_cache_repo.upsert_cached_policy(cache_key, policy, now_iso)

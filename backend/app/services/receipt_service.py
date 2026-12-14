@@ -3,10 +3,15 @@ from datetime import date, datetime, timezone
 import json
 import sqlite3
 
-from fastapi import HTTPException
-
 from app.core.config import MAX_RECEIPTS_PER_USER
-from app.core.errors import describe_external_error
+from app.core.errors import (
+    AppError,
+    ConflictError,
+    ExternalServiceError,
+    NotFoundError,
+    ValidationError,
+    describe_external_error,
+)
 from app.repositories import receipt_repo
 from app.schemas.receipt import PolicyIn, ReceiptIn
 from app.services.deadline_service import compute_deadlines, days_until_deadline
@@ -31,11 +36,11 @@ def serialize_receipt(row: sqlite3.Row) -> dict:
     }
 
 
-def get_client_receipt_or_404(receipt_id: int, client_id: str) -> sqlite3.Row:
-    """Fetch a receipt owned by client_id or raise HTTP 404."""
+def get_client_receipt_or_raise(receipt_id: int, client_id: str) -> sqlite3.Row:
+    """Fetch a receipt owned by client_id or raise NotFoundError."""
     row = receipt_repo.get_by_id_for_client(receipt_id, client_id)
     if not row:
-        raise HTTPException(404, "Receipt not found")
+        raise NotFoundError("Receipt not found")
     return row
 
 
@@ -52,6 +57,13 @@ def _lookup_policy_or_fallback(store: str, country: str, items: list[dict]) -> d
     """Look up an official policy, returning an unverified fallback object if lookup fails."""
     try:
         return lookup_policy(store, country, items)
+    except AppError as exc:
+        return {
+            "default_days": None,
+            "exceptions": [],
+            "confidence": "unverified",
+            "lookup_error": exc.message,
+        }
     except Exception as exc:
         return {
             "default_days": None,
@@ -64,9 +76,9 @@ def _lookup_policy_or_fallback(store: str, country: str, items: list[dict]) -> d
 def create_receipt(body: ReceiptIn, client_id: str) -> dict:
     """Validate receipt constraints, look up policy (with fallback), compute deadlines, and persist."""
     if body.purchase_date > date.today():
-        raise HTTPException(422, "The purchase date cannot be in the future.")
+        raise ValidationError("The purchase date cannot be in the future.")
     if receipt_repo.count_by_client(client_id) >= MAX_RECEIPTS_PER_USER:
-        raise HTTPException(409, "You've reached the receipt limit. Delete some old receipts first.")
+        raise ConflictError("You've reached the receipt limit. Delete some old receipts first.")
 
     policy = _lookup_policy_or_fallback(body.store, body.country or "", body.items)
     result = compute_deadlines(body.purchase_date, policy, body.items)
@@ -109,7 +121,7 @@ def _build_manual_policy(body: PolicyIn, existing_policy: dict) -> dict:
 
 def update_manual_policy(receipt_id: int, body: PolicyIn, client_id: str) -> dict:
     """Save a user-entered return policy and recompute deadlines."""
-    row = get_client_receipt_or_404(receipt_id, client_id)
+    row = get_client_receipt_or_raise(receipt_id, client_id)
     existing_policy = json.loads(row["policy"])
     manual_policy = _build_manual_policy(body, existing_policy)
     return _recompute_and_save_policy(receipt_id, row, manual_policy)
@@ -117,17 +129,19 @@ def update_manual_policy(receipt_id: int, body: PolicyIn, client_id: str) -> dic
 
 def recheck_receipt_policy(receipt_id: int, client_id: str) -> dict:
     """Retry official policy lookup without overwriting a manual policy unless verified."""
-    row = get_client_receipt_or_404(receipt_id, client_id)
+    row = get_client_receipt_or_raise(receipt_id, client_id)
     existing_policy = json.loads(row["policy"])
     try:
         fresh_policy = lookup_policy(row["store"], row["country"] or "", json.loads(row["items"]))
-    except HTTPException:
+    except ExternalServiceError as exc:
+        raise ExternalServiceError(f"Could not look up the policy: {exc.message}") from exc
+    except AppError:
         raise
     except Exception as exc:
-        raise HTTPException(502, f"Could not look up the policy: {describe_external_error(exc)}")
+        raise ExternalServiceError(f"Could not look up the policy: {describe_external_error(exc)}") from exc
 
     if existing_policy.get("confidence") == "manual" and fresh_policy.get("confidence") != "high":
-        raise HTTPException(409, "Couldn't verify an official policy, so your entered policy was kept.")
+        raise ConflictError("Couldn't verify an official policy, so your entered policy was kept.")
     return _recompute_and_save_policy(receipt_id, row, fresh_policy)
 
 

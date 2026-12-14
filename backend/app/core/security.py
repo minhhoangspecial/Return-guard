@@ -4,7 +4,7 @@ import secrets
 
 from fastapi import Header, HTTPException
 
-from app.core.config import settings
+from app.core.config import get_settings
 
 CLIENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9-]{20,64}$")
 
@@ -18,6 +18,6 @@ def require_client_id(x_client_id: str | None = Header(None)) -> str:
 
 def require_admin_token(x_admin_token: str | None = Header(None)) -> None:
     """Verify the admin header in constant time; return 404 to avoid exposing the endpoint."""
-    expected = settings.admin_token
+    expected = get_settings().admin_token
     if not expected or not x_admin_token or not secrets.compare_digest(x_admin_token, expected):
         raise HTTPException(404, "Not found")

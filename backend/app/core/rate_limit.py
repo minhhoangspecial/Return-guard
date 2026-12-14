@@ -4,7 +4,7 @@ import time
 
 from fastapi import HTTPException, Request
 
-from app.core.config import settings
+from app.core.config import get_settings
 
 
 class SlidingWindowLimiter:
@@ -32,7 +32,7 @@ rate_limiter = SlidingWindowLimiter()
 
 def extract_client_ip(request: Request, trust_proxy: bool | None = None) -> str:
     """Resolve the caller IP, honoring X-Forwarded-For only when TRUST_PROXY is enabled."""
-    use_proxy = settings.trust_proxy if trust_proxy is None else trust_proxy
+    use_proxy = get_settings().trust_proxy if trust_proxy is None else trust_proxy
     if use_proxy and request.headers.get("x-forwarded-for"):
         return request.headers["x-forwarded-for"].split(",")[0].strip()
     return request.client.host if request.client else "unknown"

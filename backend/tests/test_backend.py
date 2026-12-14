@@ -1,5 +1,5 @@
 """Unit and API tests for the modular ReturnGuard backend."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 import tempfile
@@ -8,16 +8,38 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.clients.gemini_client import GroundedResponse, reset_gemini_client
 from app.core import config
+from app.core.config import MAX_CONTENT_LENGTH, MAX_UPLOAD_BYTES, POLICY_TTL_DAYS
+from app.core.errors import describe_external_error
 from app.core.rate_limit import rate_limiter
 from app.db.database import init_db
 from app.factory import create_app
-from app.services import calendar_service, deadline_service, seo_service
+from app.repositories import policy_cache_repo
+from app.services import calendar_service, deadline_service, policy_service, seo_service
 from app.utils.json_utils import extract_json_object
 from app.utils.text import clean_store_name, sanitize_ics_text
 
 VALID_CLIENT_ID = "11111111-2222-3333-4444-555555555555"
 OTHER_CLIENT_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+
+
+def make_test_settings(tmp_dir: str, **overrides) -> config.Settings:
+    defaults = {
+        "gemini_api_key": "test-key",
+        "gemini_model": "gemini-3.5-flash-lite",
+        "gemini_fallback_models": (),
+        "tavily_api_key": None,
+        "db_path": str(Path(tmp_dir) / "test.db"),
+        "admin_token": "secret-admin-token",
+        "allowed_origins": ("http://localhost:5173",),
+        "daily_ai_cap": 100,
+        "trust_proxy": False,
+        "site_url": "https://returnguard.example",
+        "static_dir": Path(tmp_dir) / "nonexistent_dist",
+    }
+    defaults.update(overrides)
+    return config.Settings(**defaults)
 
 
 class UtilityAndDomainTests(unittest.TestCase):
@@ -34,6 +56,12 @@ class UtilityAndDomainTests(unittest.TestCase):
 
     def test_sanitize_ics_text_removes_delimiters(self):
         self.assertEqual(sanitize_ics_text("Store,\nName;\\Test"), "Store  Name  Test")
+
+    def test_describe_external_error_uses_logging(self):
+        with self.assertLogs("app.core.errors", level="WARNING") as captured:
+            reason = describe_external_error(RuntimeError("upstream timeout"))
+        self.assertEqual(reason, "upstream timeout")
+        self.assertTrue(any("upstream timeout" in entry for entry in captured.output))
 
     def test_compute_deadlines_applies_product_exception(self):
         purchase = date(2026, 10, 1)
@@ -65,51 +93,36 @@ class UtilityAndDomainTests(unittest.TestCase):
         self.assertIn("TRIGGER:-P3D", ics)
         self.assertIn("TRIGGER:-P1D", ics)
 
-    def test_seo_robots_and_sitemap(self):
+    def test_seo_robots_sitemap_and_og_image(self):
         robots = seo_service.build_robots_txt("https://returnguard.example")
         self.assertIn("Sitemap: https://returnguard.example/sitemap.xml", robots)
         sitemap = seo_service.build_sitemap_xml("https://returnguard.example")
         self.assertIn("<loc>https://returnguard.example/privacy</loc>", sitemap)
+        head = seo_service.build_seo_head("/", "https://returnguard.example")
+        self.assertIn('property="og:image" content="https://returnguard.example/og-image.png"', head)
+
+    def test_create_app_fails_fast_without_gemini_api_key(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_settings = make_test_settings(tmpdir, gemini_api_key="")
+            with config.override_settings(bad_settings):
+                with self.assertRaises(RuntimeError) as ctx:
+                    create_app(initialize_db=False)
+            self.assertIn("GEMINI_API_KEY", str(ctx.exception))
 
 
 class ApiIntegrationTests(unittest.TestCase):
     def setUp(self):
         rate_limiter.reset()
+        reset_gemini_client()
         self._tmpdir = tempfile.TemporaryDirectory()
-        db_file = str(Path(self._tmpdir.name) / "test.db")
-        self._orig_settings = config.settings
-        config.settings = config.Settings(
-            gemini_api_key="test-key",
-            gemini_model="gemini-3.5-flash-lite",
-            gemini_fallback_models=(),
-            tavily_api_key=None,
-            db_path=db_file,
-            admin_token="secret-admin-token",
-            allowed_origins=("http://localhost:5173",),
-            daily_ai_cap=100,
-            trust_proxy=False,
-            site_url="https://returnguard.example",
-            static_dir=Path(self._tmpdir.name) / "nonexistent_dist",
-        )
-        # Patch module references to settings so all modules read test settings
-        self._patches = [
-            patch("app.core.security.settings", config.settings),
-            patch("app.core.rate_limit.settings", config.settings),
-            patch("app.db.database.settings", config.settings),
-            patch("app.services.usage_service.settings", config.settings),
-            patch("app.services.policy_service.settings", config.settings),
-            patch("app.services.seo_service.settings", config.settings),
-            patch("app.factory.settings", config.settings),
-        ]
-        for p in self._patches:
-            p.start()
-        init_db(db_file)
+        self._test_settings = make_test_settings(self._tmpdir.name)
+        config.set_settings(self._test_settings)
+        init_db()
         self.client = TestClient(create_app(initialize_db=False))
 
     def tearDown(self):
-        for p in self._patches:
-            p.stop()
-        config.settings = self._orig_settings
+        config.set_settings(None)
+        reset_gemini_client()
         self._tmpdir.cleanup()
 
     def test_health_and_security_headers(self):
@@ -160,6 +173,11 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(updated.json()["policy"]["confidence"], "manual")
         self.assertEqual(updated.json()["policy"]["default_days"], 60)
 
+        # Recheck with low confidence preserves manual policy (409 Conflict)
+        mock_lookup.return_value = {"default_days": None, "exceptions": [], "confidence": "low"}
+        recheck_res = self.client.post(f"/api/receipts/{rid}/recheck", headers=headers)
+        self.assertEqual(recheck_res.status_code, 409)
+
         # ICS calendar export
         ics_res = self.client.get(f"/api/receipts/{rid}/ics", headers=headers)
         self.assertEqual(ics_res.status_code, 200)
@@ -190,6 +208,223 @@ class ApiIntegrationTests(unittest.TestCase):
         del_res = self.client.delete("/api/me", headers=headers)
         self.assertEqual(del_res.status_code, 200)
         self.assertEqual(self.client.get("/api/receipts", headers=headers).json(), [])
+
+    def test_future_purchase_date_and_no_deadline_ics_errors(self):
+        headers = {"X-Client-Id": VALID_CLIENT_ID}
+        future_day = (date.today() + timedelta(days=2)).isoformat()
+        bad = self.client.post(
+            "/api/receipts",
+            headers=headers,
+            json={"store": "Costco", "purchase_date": future_day, "country": "US", "items": []},
+        )
+        self.assertEqual(bad.status_code, 422)
+
+        with patch(
+            "app.services.receipt_service.lookup_policy",
+            return_value={"default_days": None, "no_time_limit": True, "exceptions": [], "confidence": "high"},
+        ):
+            created = self.client.post(
+                "/api/receipts",
+                headers=headers,
+                json={"store": "Costco", "purchase_date": date.today().isoformat(), "country": "US", "items": []},
+            )
+        self.assertEqual(created.status_code, 200)
+        rid = created.json()["id"]
+        self.assertEqual(created.json()["status"], "no_limit")
+        ics_res = self.client.get(f"/api/receipts/{rid}/ics", headers=headers)
+        self.assertEqual(ics_res.status_code, 409)
+
+    def test_receipt_creation_falls_back_when_policy_lookup_fails(self):
+        headers = {"X-Client-Id": VALID_CLIENT_ID}
+        with patch("app.services.policy_service.generate_with_google_search", side_effect=RuntimeError("network down")):
+            with self.assertLogs("app.core.errors", level="WARNING"):
+                created = self.client.post(
+                    "/api/receipts",
+                    headers=headers,
+                    json={"store": "Target", "purchase_date": date.today().isoformat(), "country": "US", "items": []},
+                )
+        self.assertEqual(created.status_code, 200)
+        body = created.json()
+        self.assertEqual(body["status"], "unknown")
+        self.assertEqual(body["policy"]["confidence"], "unverified")
+        self.assertIn("network down", body["policy"]["lookup_error"])
+
+    @patch("app.services.policy_service.generate_with_google_search")
+    def test_policy_cache_hit_and_ttl_and_low_confidence_bypass(self, mock_search):
+        high_conf_json = json.dumps(
+            {
+                "default_days": 90,
+                "counted_from": "purchase",
+                "exceptions": [],
+                "source_url": "https://www.target.com/returns",
+                "confidence": "high",
+            }
+        )
+        mock_search.return_value = GroundedResponse(text=high_conf_json, grounded=True)
+
+        # First call populates cache; second call hits cache without another AI call.
+        first = policy_service.lookup_policy("Target", "US", [])
+        second = policy_service.lookup_policy("Target", "US", [])
+        self.assertEqual(first["default_days"], 90)
+        self.assertEqual(second["default_days"], 90)
+        self.assertEqual(mock_search.call_count, 1)
+
+        # Expired cache entry (> POLICY_TTL_DAYS old) forces a fresh lookup.
+        cache_key = policy_service.build_policy_cache_key("Target", "US")
+        expired_iso = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=POLICY_TTL_DAYS + 1)).isoformat()
+        policy_cache_repo.upsert_cached_policy(cache_key, first, expired_iso)
+        policy_service.lookup_policy("Target", "US", [])
+        self.assertEqual(mock_search.call_count, 2)
+
+        # Ungrounded Gemini response is downgraded to low confidence and is not served from cache.
+        mock_search.return_value = GroundedResponse(text=high_conf_json, grounded=False)
+        low_first = policy_service.lookup_policy("Best Buy", "US", [])
+        self.assertEqual(low_first["confidence"], "low")
+        policy_service.lookup_policy("Best Buy", "US", [])
+        self.assertEqual(mock_search.call_count, 4)
+
+    @patch("app.services.policy_service.generate_json_text")
+    @patch("app.services.policy_service.find_official_policy_pages")
+    def test_tavily_source_verification_rejects_invented_url(self, mock_pages, mock_json_text):
+        tavily_settings = make_test_settings(self._tmpdir.name, tavily_api_key="tvly-test")
+        mock_pages.return_value = [{"url": "https://www.ikea.com/returns", "text": "365 days return window."}]
+        mock_json_text.return_value = json.dumps(
+            {
+                "default_days": 365,
+                "exceptions": [],
+                "source_url": "https://some-blog.example/ikea",
+                "confidence": "high",
+            }
+        )
+        with config.override_settings(tavily_settings):
+            policy = policy_service.lookup_policy("IKEA", "US", [])
+        self.assertIsNone(policy["source_url"])
+        self.assertEqual(policy["confidence"], "low")
+        self.assertEqual(policy["checked_urls"], ["https://www.ikea.com/returns"])
+
+    def test_policy_lookup_api_validation_and_daily_ai_cap(self):
+        headers = {"X-Client-Id": VALID_CLIENT_ID}
+        invalid_res = self.client.post(
+            "/api/policy/lookup",
+            headers=headers,
+            json={"store": "!!!", "country": "US"},
+        )
+        self.assertEqual(invalid_res.status_code, 422)
+
+        capped_settings = make_test_settings(self._tmpdir.name, daily_ai_cap=1)
+        high_conf_json = json.dumps({"default_days": 30, "exceptions": [], "confidence": "high"})
+        with config.override_settings(capped_settings):
+            with patch(
+                "app.services.policy_service.generate_with_google_search",
+                return_value=GroundedResponse(text=high_conf_json, grounded=True),
+            ):
+                first = self.client.post(
+                    "/api/policy/lookup",
+                    headers=headers,
+                    json={"store": "Walmart", "country": "US"},
+                )
+                second = self.client.post(
+                    "/api/policy/lookup",
+                    headers=headers,
+                    json={"store": "Uniqlo", "country": "US"},
+                )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 503)
+
+    def test_api_rate_limiting_per_client_and_per_ip(self):
+        headers = {"X-Client-Id": VALID_CLIENT_ID}
+        payload = {"kind": "bug", "message": "Testing rate limit behavior"}
+
+        # /api/reports allows 10 requests per client per hour
+        for _ in range(10):
+            res = self.client.post("/api/reports", headers=headers, json=payload)
+            self.assertEqual(res.status_code, 200)
+
+        blocked = self.client.post("/api/reports", headers=headers, json=payload)
+        self.assertEqual(blocked.status_code, 429)
+
+        # Another client ID from the same IP still succeeds until the per-IP limit (30) is reached
+        other_res = self.client.post("/api/reports", headers={"X-Client-Id": OTHER_CLIENT_ID}, json=payload)
+        self.assertEqual(other_res.status_code, 200)
+
+        # Exhaust remaining IP quota across fresh client IDs (10 + 1 + 19 = 30)
+        for idx in range(19):
+            cid = f"{idx:08d}-2222-3333-4444-555555555555"
+            res = self.client.post("/api/reports", headers={"X-Client-Id": cid}, json=payload)
+            self.assertEqual(res.status_code, 200)
+
+        ip_blocked = self.client.post(
+            "/api/reports",
+            headers={"X-Client-Id": "99999999-2222-3333-4444-555555555555"},
+            json=payload,
+        )
+        self.assertEqual(ip_blocked.status_code, 429)
+
+    def test_scan_upload_validation_and_success_flow(self):
+        headers = {"X-Client-Id": VALID_CLIENT_ID}
+
+        # Unsupported MIME type -> 415
+        bad_mime = self.client.post(
+            "/api/scan",
+            headers=headers,
+            files={"file": ("doc.pdf", b"%PDF-1.4", "application/pdf")},
+        )
+        self.assertEqual(bad_mime.status_code, 415)
+
+        # Empty upload -> 422
+        empty = self.client.post(
+            "/api/scan",
+            headers=headers,
+            files={"file": ("empty.png", b"", "image/png")},
+        )
+        self.assertEqual(empty.status_code, 422)
+
+        # Oversized Content-Length header -> 413
+        oversized_header = self.client.post(
+            "/api/scan",
+            headers={**headers, "Content-Length": str(MAX_CONTENT_LENGTH + 1)},
+            files={"file": ("receipt.jpg", b"\xff\xd8\xff", "image/jpeg")},
+        )
+        self.assertEqual(oversized_header.status_code, 413)
+
+        # Oversized image payload -> 413
+        too_big = self.client.post(
+            "/api/scan",
+            headers=headers,
+            files={"file": ("huge.png", b"0" * (MAX_UPLOAD_BYTES + 1), "image/png")},
+        )
+        self.assertEqual(too_big.status_code, 413)
+
+        # Valid upload -> 200 with parsed JSON
+        extracted = {
+            "store": "Target",
+            "country": "US",
+            "purchase_date": "2026-12-01",
+            "date_ambiguous": False,
+            "total": 24.99,
+            "currency": "USD",
+            "items": [{"name": "Lamp", "category": "other"}],
+        }
+        with patch("app.services.scan_service.generate_json_from_image", return_value=json.dumps(extracted)):
+            ok = self.client.post(
+                "/api/scan",
+                headers=headers,
+                files={"file": ("receipt.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+            )
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.json()["store"], "Target")
+        self.assertEqual(ok.json()["total"], 24.99)
+
+        # Upstream Gemini error -> 502
+        with patch("app.services.scan_service.generate_json_from_image", side_effect=RuntimeError("503 overloaded")):
+            with self.assertLogs("app.core.errors", level="WARNING"):
+                failed = self.client.post(
+                    "/api/scan",
+                    headers=headers,
+                    files={"file": ("receipt.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+                )
+        self.assertEqual(failed.status_code, 502)
+        self.assertIn("Could not read the receipt", failed.json()["detail"])
 
 
 if __name__ == "__main__":

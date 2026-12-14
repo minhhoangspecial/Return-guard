@@ -1,7 +1,7 @@
 """Standalone store return-policy lookup endpoint."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
-from app.core.errors import describe_external_error
+from app.core.errors import AppError, ExternalServiceError, describe_external_error
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import require_client_id
 from app.schemas.policy import LookupIn
@@ -22,10 +22,10 @@ def lookup_store_policy(
     country = (body.country or "").upper()
     try:
         policy = lookup_policy(body.store, country, [])
-    except HTTPException:
+    except ExternalServiceError as exc:
+        raise ExternalServiceError(f"Could not look up the policy: {exc.message}") from exc
+    except AppError:
         raise
-    except ValueError as exc:
-        raise HTTPException(422, str(exc))
     except Exception as exc:
-        raise HTTPException(502, f"Could not look up the policy: {describe_external_error(exc)}")
+        raise ExternalServiceError(f"Could not look up the policy: {describe_external_error(exc)}") from exc
     return {"store": clean_store_name(body.store), "country": country, "policy": policy}

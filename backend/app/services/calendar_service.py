@@ -1,10 +1,9 @@
 """RFC 5545 iCalendar (.ics) reminder builder for receipt return deadlines."""
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import HTTPException
-
 from app.core.config import REMINDER_ALARM_DAYS
-from app.services.receipt_service import get_client_receipt_or_404, serialize_receipt
+from app.core.errors import ConflictError
+from app.services.receipt_service import get_client_receipt_or_raise, serialize_receipt
 from app.utils.text import sanitize_ics_text
 
 
@@ -46,7 +45,7 @@ def render_ics_document(receipt_id: int, store: str, deadline: date) -> str:
 
 def build_receipt_ics(receipt_id: int, client_id: str) -> str:
     """Load a client's receipt, verify it has a deadline, and return its .ics payload."""
-    receipt = serialize_receipt(get_client_receipt_or_404(receipt_id, client_id))
+    receipt = serialize_receipt(get_client_receipt_or_raise(receipt_id, client_id))
     if not receipt["deadline"]:
-        raise HTTPException(409, "This receipt has no return deadline.")
+        raise ConflictError("This receipt has no return deadline.")
     return render_ics_document(receipt_id, receipt["store"], date.fromisoformat(receipt["deadline"]))

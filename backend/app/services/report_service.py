@@ -4,7 +4,7 @@ import json
 
 from app.repositories import report_repo
 from app.schemas.report import ReportIn
-from app.services.receipt_service import get_client_receipt_or_404, serialize_receipt
+from app.services.receipt_service import get_client_receipt_or_raise, serialize_receipt
 
 SNAPSHOT_FIELDS = ("store", "purchase_date", "policy", "deadline", "status", "items")
 
@@ -13,7 +13,7 @@ def _build_receipt_snapshot(receipt_id: int | None, client_id: str) -> str | Non
     """Capture extracted receipt metadata (never the image) for reproducing reported issues."""
     if receipt_id is None:
         return None
-    receipt = serialize_receipt(get_client_receipt_or_404(receipt_id, client_id))
+    receipt = serialize_receipt(get_client_receipt_or_raise(receipt_id, client_id))
     return json.dumps({field: receipt[field] for field in SNAPSHOT_FIELDS})
 
 
