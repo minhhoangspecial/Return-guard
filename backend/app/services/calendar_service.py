@@ -29,9 +29,9 @@ def render_ics_document(receipt_id: int, store: str, deadline: date) -> str:
     return (
         "BEGIN:VCALENDAR\r\n"
         "VERSION:2.0\r\n"
-        "PRODID:-//ReturnGuard//EN\r\n"
+        "PRODID:-//DoReturn//EN\r\n"
         "BEGIN:VEVENT\r\n"
-        f"UID:returnguard-{receipt_id}@local\r\n"
+        f"UID:doreturn-{receipt_id}@local\r\n"
         f"DTSTAMP:{dtstamp}\r\n"
         f"DTSTART;VALUE=DATE:{dtstart}\r\n"
         f"DTEND;VALUE=DATE:{dtend}\r\n"

@@ -10,7 +10,7 @@ function DisclaimerBody() {
   return (
     <>
       <Paragraph>
-        ReturnGuard gives <b>estimates only</b>. It is not legal, consumer-protection or financial advice.
+        DoReturn gives <b>estimates only</b>. It is not legal, consumer-protection or financial advice.
       </Paragraph>
       <Heading>Deadlines can be wrong</Heading>
       <Paragraph>
@@ -26,11 +26,11 @@ function DisclaimerBody() {
       </Paragraph>
       <Heading>Policies you enter yourself</Heading>
       <Paragraph>
-        Policies you type in are labeled "Entered by you · not verified". ReturnGuard calculates dates from what you enter and cannot check it.
+        Policies you type in are labeled "Entered by you · not verified". DoReturn calculates dates from what you enter and cannot check it.
       </Paragraph>
       <Heading>No affiliation</Heading>
       <Paragraph>
-        ReturnGuard is independent and is not affiliated with, endorsed by, or sponsored by any store. Store names and trademarks belong to their owners.
+        DoReturn is independent and is not affiliated with, endorsed by, or sponsored by any store. Store names and trademarks belong to their owners.
       </Paragraph>
       <Heading>Reminders</Heading>
       <Paragraph>
@@ -38,7 +38,7 @@ function DisclaimerBody() {
       </Paragraph>
       <Heading>Limitation of liability</Heading>
       <Paragraph>
-        To the maximum extent permitted by law, the service is provided "as is" and {OPERATOR} is not liable for missed return deadlines, refused returns, or any loss resulting from use of, or reliance on, ReturnGuard.
+        To the maximum extent permitted by law, the service is provided "as is" and {OPERATOR} is not liable for missed return deadlines, refused returns, or any loss resulting from use of, or reliance on, DoReturn.
       </Paragraph>
     </>
   );
@@ -52,7 +52,7 @@ function PrivacyBody() {
       </Paragraph>
       <Heading>No account</Heading>
       <Paragraph>
-        ReturnGuard has no sign-up. Your browser keeps a random anonymous ID in local storage so your receipts stay separate from other visitors'. If you clear your browser data or use another device, you will not see your receipts there.
+        DoReturn has no sign-up. Your browser keeps a random anonymous ID in local storage so your receipts stay separate from other visitors'. If you clear your browser data or use another device, you will not see your receipts there.
       </Paragraph>
       <Heading>What we collect and store</Heading>
       <Paragraph>
@@ -90,11 +90,11 @@ function TermsBody() {
   return (
     <>
       <Paragraph>
-        Last updated: {UPDATED}. By using ReturnGuard you agree to these terms and to the Disclaimer and Privacy pages.
+        Last updated: {UPDATED}. By using DoReturn you agree to these terms and to the Disclaimer and Privacy pages.
       </Paragraph>
       <Heading>Use at your own risk</Heading>
       <Paragraph>
-        ReturnGuard is provided "as is" and "as available", without warranties of any kind. Deadlines and policies are estimates (see Disclaimer).
+        DoReturn is provided "as is" and "as available", without warranties of any kind. Deadlines and policies are estimates (see Disclaimer).
       </Paragraph>
       <Heading>Acceptable use</Heading>
       <Paragraph>

@@ -3,7 +3,7 @@ export function ConsentBanner({ onAccept }) {
     <div className="mb-4 rounded-xl bg-blue-50 p-4 text-sm text-blue-900" role="region" aria-label="Before you start">
       <p className="font-medium">Before you start</p>
       <p className="mt-1">
-        ReturnGuard gives <b>estimated</b> return deadlines and can make mistakes. Always confirm with the store.
+        DoReturn gives <b>estimated</b> return deadlines and can make mistakes. Always confirm with the store.
         Your receipt photo is processed by Google Gemini to read it and is not stored by us.
       </p>
       <p className="mt-2">

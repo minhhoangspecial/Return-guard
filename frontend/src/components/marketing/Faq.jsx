@@ -1,6 +1,6 @@
 const FAQ_ITEMS = [
   [
-    "How does ReturnGuard find my return deadline?",
+    "How does DoReturn find my return deadline?",
     "It reads the store and purchase date from your receipt, looks up the store's published return policy, and adds the return window to your purchase date. Every result shows where the policy came from and when it was checked.",
   ],
   [
@@ -13,7 +13,7 @@ const FAQ_ITEMS = [
   ],
   [
     "Do I need an account?",
-    "No. ReturnGuard has no sign-up. Your receipts are kept under an anonymous ID in your browser, and you can export or delete your data at any time.",
+    "No. DoReturn has no sign-up. Your receipts are kept under an anonymous ID in your browser, and you can export or delete your data at any time.",
   ],
   [
     "Is my receipt photo stored?",
@@ -21,11 +21,11 @@ const FAQ_ITEMS = [
   ],
   [
     "What if the store's policy can't be found?",
-    'You can type the policy in yourself. It will be labeled "Entered by you · not verified" and ReturnGuard will calculate the deadline from it.',
+    'You can type the policy in yourself. It will be labeled "Entered by you · not verified" and DoReturn will calculate the deadline from it.',
   ],
   [
     "What about stores with no fixed return deadline?",
-    'Some stores let you return most items at any time, with exceptions for certain products. When the policy says so, ReturnGuard shows "No fixed deadline" and only calculates dates for the products that have one.',
+    'Some stores let you return most items at any time, with exceptions for certain products. When the policy says so, DoReturn shows "No fixed deadline" and only calculates dates for the products that have one.',
   ],
 ];
 

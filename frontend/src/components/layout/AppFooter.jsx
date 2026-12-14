@@ -15,7 +15,7 @@ export function AppFooter({ onOpenReport }) {
   return (
     <footer className="mt-10 border-t border-slate-200 pt-6 text-center text-xs text-slate-500 sm:text-left">
       <p>
-        ReturnGuard provides estimates only, not legal advice. Store policies change and each store makes the final
+        DoReturn provides estimates only, not legal advice. Store policies change and each store makes the final
         decision. Always confirm with the store before returning an item. Not affiliated with any store.
       </p>
       <div className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-3 sm:justify-start">

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eff6ff"/><stop offset="1" stop-color="#f8fafc"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#wash)"/>
+  <rect x="0" y="0" width="1200" height="14" fill="#2563eb"/>
+  <circle cx="1060" cy="95" r="180" fill="#dbeafe" opacity=".75"/>
+  <circle cx="1110" cy="585" r="230" fill="#e0f2fe" opacity=".8"/>
+  <rect x="98" y="153" width="324" height="324" rx="76" fill="#1e40af" opacity=".10"/>
+  <rect x="88" y="143" width="324" height="324" rx="76" fill="url(#brand)"/>
+  <path d="M194 211h112v151l-19-13-18 13-19-13-18 13-19-13-19 13z" fill="#fff"/>
+  <path d="M225 254h51M225 284h51M225 314h31" fill="none" stroke="#2563eb" stroke-width="13" stroke-linecap="round"/>
+  <path d="M306 357a65 65 0 0 1-106 50" fill="none" stroke="#a7f3d0" stroke-width="17" stroke-linecap="round"/>
+  <path d="m191 393 9 32 30-13" fill="none" stroke="#a7f3d0" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="478" y="260" font-family="Arial, Helvetica, sans-serif" font-size="92" font-weight="700" letter-spacing="-4"><tspan fill="#0f172a">Do</tspan><tspan fill="#2563eb">Return</tspan></text>
+  <text x="484" y="354" font-family="Arial, Helvetica, sans-serif" font-size="43" font-weight="700" fill="#0f172a">Know your return window.</text>
+  <text x="484" y="411" font-family="Arial, Helvetica, sans-serif" font-size="43" font-weight="700" fill="#0f172a">Never miss it.</text>
+  <text x="484" y="475" font-family="Arial, Helvetica, sans-serif" font-size="25" fill="#475569">Scan receipts, check policies, and get timely reminders.</text>
+  <rect x="484" y="515" width="196" height="46" rx="23" fill="#dbeafe"/>
+  <text x="510" y="546" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" fill="#1d4ed8">doreturn.com</text>
+</svg>

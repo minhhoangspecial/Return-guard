@@ -1,12 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3b82f6"/>
-      <stop offset="1" stop-color="#1d4ed8"/>
-    </linearGradient>
-  </defs>
-  <path d="M32 3.5 55 11.5v18.2c0 14.6-9.6 25-23 31-13.4-6-23-16.4-23-31V11.5z" fill="url(#g)"/>
-  <!-- return arrow: open circular arc with arrowhead -->
-  <path d="M41.5 25.2A12.2 12.2 0 1 0 43.8 33" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
-  <path d="M43.6 17.6v9.8h-9.8z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" role="img" aria-label="DoReturn">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>
+  <rect x="3" y="3" width="58" height="58" rx="18" fill="url(#g)"/>
+  <path d="M21 13h22v28l-3.7-2.4-3.6 2.4-3.7-2.4-3.6 2.4-3.7-2.4-3.7 2.4z" fill="#fff"/>
+  <path d="M27 22h10M27 28h10M27 34h6" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M40 42.5a11 11 0 0 1-17.9 8.6" fill="none" stroke="#a7f3d0" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="m20.5 47.5 1.2 5.6 5.2-2.3" fill="none" stroke="#a7f3d0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

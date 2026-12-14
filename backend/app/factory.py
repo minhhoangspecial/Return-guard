@@ -34,12 +34,12 @@ def _mount_static_frontend(app: FastAPI) -> None:
 
 
 def create_app(*, initialize_db: bool = True) -> FastAPI:
-    """Create and wire a configured ReturnGuard FastAPI application instance."""
+    """Create and wire a configured DoReturn FastAPI application instance."""
     get_settings().require_gemini_api_key()
     if initialize_db:
         init_db()
 
-    app = FastAPI(title="ReturnGuard", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="DoReturn", docs_url=None, redoc_url=None, openapi_url=None)
     register_error_handlers(app)
     _register_middleware(app)
     _register_routers(app)

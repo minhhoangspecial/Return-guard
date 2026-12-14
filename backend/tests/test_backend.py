@@ -1,4 +1,4 @@
-"""Unit and API tests for the modular ReturnGuard backend."""
+"""Unit and API tests for the modular DoReturn backend."""
 from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -35,7 +35,7 @@ def make_test_settings(tmp_dir: str, **overrides) -> config.Settings:
         "allowed_origins": ("http://localhost:5173",),
         "daily_ai_cap": 100,
         "trust_proxy": False,
-        "site_url": "https://returnguard.example",
+        "site_url": "https://doreturn.example",
         "static_dir": Path(tmp_dir) / "nonexistent_dist",
     }
     defaults.update(overrides)
@@ -87,19 +87,19 @@ class UtilityAndDomainTests(unittest.TestCase):
 
     def test_render_ics_document_contains_alarms(self):
         ics = calendar_service.render_ics_document(42, "Target", date(2026, 12, 25))
-        self.assertIn("UID:returnguard-42@local", ics)
+        self.assertIn("UID:doreturn-42@local", ics)
         self.assertIn("DTSTART;VALUE=DATE:20261225", ics)
         self.assertIn("TRIGGER:-P7D", ics)
         self.assertIn("TRIGGER:-P3D", ics)
         self.assertIn("TRIGGER:-P1D", ics)
 
     def test_seo_robots_sitemap_and_og_image(self):
-        robots = seo_service.build_robots_txt("https://returnguard.example")
-        self.assertIn("Sitemap: https://returnguard.example/sitemap.xml", robots)
-        sitemap = seo_service.build_sitemap_xml("https://returnguard.example")
-        self.assertIn("<loc>https://returnguard.example/privacy</loc>", sitemap)
-        head = seo_service.build_seo_head("/", "https://returnguard.example")
-        self.assertIn('property="og:image" content="https://returnguard.example/og-image.png"', head)
+        robots = seo_service.build_robots_txt("https://doreturn.example")
+        self.assertIn("Sitemap: https://doreturn.example/sitemap.xml", robots)
+        sitemap = seo_service.build_sitemap_xml("https://doreturn.example")
+        self.assertIn("<loc>https://doreturn.example/privacy</loc>", sitemap)
+        head = seo_service.build_seo_head("/", "https://doreturn.example")
+        self.assertIn('property="og:image" content="https://doreturn.example/og-image.png"', head)
 
     def test_create_app_fails_fast_without_gemini_api_key(self):
         with tempfile.TemporaryDirectory() as tmpdir:

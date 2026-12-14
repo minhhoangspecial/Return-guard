@@ -1,4 +1,6 @@
-# ReturnGuard
+# DoReturn
+
+**Know your return window. Never miss it.**
 
 Photograph a receipt → read the purchase date and store → look up the store's official return policy (with product exceptions) → calculate the deadline → remind you before it expires.
 
@@ -56,15 +58,18 @@ curl -H "X-Admin-Token: YOUR_TOKEN" https://your-site/api/admin/reports
 
 ## Deploy (one container: API + built frontend)
 ```bash
-docker build -t returnguard \
+docker build -t doreturn \
   --build-arg VITE_OPERATOR_NAME="Your Name" \
   --build-arg VITE_CONTACT_EMAIL="you@yourdomain.com" \
   --build-arg VITE_JURISDICTION="Ontario, Canada" .
-docker run -p 8000:8000 -v rg-data:/data --env-file backend/.env returnguard
+docker run -p 8000:8000 -v rg-data:/data --env-file backend/.env doreturn
 ```
 Most container hosts (Render, Fly.io, Railway, a VPS with Caddy/nginx) work. You need: HTTPS (camera/notifications need it), a **persistent volume at `/data`** (SQLite), and the env vars from `backend/.env.example`.
 
 ## Before you go public: checklist
+
+Set `SITE_URL=https://doreturn.com` in the production environment so canonical links and the sitemap use your domain.
+
 1. **Fill in the operator details** (`VITE_*` values above). The legal pages show `[placeholders]` until you do.
 2. **Have the Terms, Privacy and Disclaimer reviewed by a lawyer** for the places you operate and your users live. They are starting templates, not legal advice.
 3. **Check your AI providers' data terms.** Receipt photos go to Google Gemini. Free/unpaid API tiers may allow the provider to use submitted content to improve its products (verify Google's current terms); for a public app with other people's receipts, use a paid tier/project and update `Privacy` to match what you actually use.

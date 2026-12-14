@@ -14,7 +14,7 @@ def export_my_data(client_id: str = Depends(require_client_id)):
     return Response(
         payload,
         media_type="application/json",
-        headers={"Content-Disposition": 'attachment; filename="returnguard-data.json"'},
+        headers={"Content-Disposition": 'attachment; filename="doreturn-data.json"'},
     )
 
 

@@ -8,21 +8,21 @@ from app.core.errors import NotFoundError
 
 SEO_PAGES: dict[str, tuple[str, str]] = {
     "/": (
-        "ReturnGuard – Return Deadline Tracker for Your Receipts",
-        "Snap a receipt and see how long you have to return an item. ReturnGuard reads the date and store, "
+        "DoReturn — Know Your Return Window",
+        "Scan a receipt to see how long you have to return an item. DoReturn reads the date and store, "
         "checks the store's return policy and reminds you in time.",
     ),
     "/disclaimer": (
-        "Disclaimer – ReturnGuard",
-        "ReturnGuard gives estimated return deadlines only. Read what the estimates can and cannot tell you.",
+        "Disclaimer – DoReturn",
+        "DoReturn gives estimated return deadlines only. Read what the estimates can and cannot tell you.",
     ),
     "/terms": (
-        "Terms of Use – ReturnGuard",
-        "The terms for using ReturnGuard.",
+        "Terms of Use – DoReturn",
+        "The terms for using DoReturn.",
     ),
     "/privacy": (
-        "Privacy Policy – ReturnGuard",
-        "What ReturnGuard collects from your receipts, who processes it and how to delete it.",
+        "Privacy Policy – DoReturn",
+        "What DoReturn collects from your receipts, who processes it and how to delete it.",
     ),
 }
 
@@ -32,7 +32,7 @@ def build_json_ld_webapp(site_url: str, description: str) -> str:
     payload = {
         "@context": "https://schema.org",
         "@type": "WebApplication",
-        "name": "ReturnGuard",
+        "name": "DoReturn",
         "url": site_url,
         "description": description,
         "applicationCategory": "UtilitiesApplication",
@@ -53,7 +53,7 @@ def build_seo_head(path: str, site_url: str | None = None) -> str:
         f'<meta name="description" content="{escape(description)}" />',
         '<meta name="robots" content="index,follow,max-image-preview:large" />',
         '<meta property="og:type" content="website" />',
-        '<meta property="og:site_name" content="ReturnGuard" />',
+        '<meta property="og:site_name" content="DoReturn" />',
         f'<meta property="og:title" content="{escape(title)}" />',
         f'<meta property="og:description" content="{escape(description)}" />',
         '<meta name="twitter:card" content="summary_large_image" />',

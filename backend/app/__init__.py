@@ -1,1 +1,1 @@
-"""ReturnGuard backend application package."""
+"""DoReturn backend application package."""

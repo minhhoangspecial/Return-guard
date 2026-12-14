@@ -8,7 +8,7 @@ export function LegalPage({ kind }) {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 font-sans text-slate-700">
       <header className="mb-6 flex flex-col items-center">
-        <a href="/" aria-label="Return to ReturnGuard home">
+        <a href="/" aria-label="Return to DoReturn home">
           <Logo />
         </a>
       </header>
@@ -17,7 +17,7 @@ export function LegalPage({ kind }) {
         {page.renderBody()}
         <div className="mt-6 border-t border-slate-200 pt-4">
           <a href="/" className="text-blue-600 underline hover:text-blue-800">
-            ← Back to ReturnGuard
+            ← Back to DoReturn
           </a>
         </div>
       </main>
