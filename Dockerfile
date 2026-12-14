@@ -5,9 +5,9 @@ COPY frontend/package.json ./
 RUN npm install --no-audit --no-fund
 COPY frontend/ ./
 # Shown in the Terms/Privacy pages (build-time): docker build --build-arg VITE_CONTACT_EMAIL=...
-ARG VITE_OPERATOR_NAME="Your Name or Company"
-ARG VITE_CONTACT_EMAIL="you@example.com"
-ARG VITE_JURISDICTION="Your State/Province, Country"
+ARG VITE_OPERATOR_NAME="David Hoang"
+ARG VITE_CONTACT_EMAIL="minhhoangspecial@gmail.com"
+ARG VITE_JURISDICTION="Ontario, Canada"
 # Remove any node_modules copied from a developer machine (Windows binaries break on Linux)
 RUN rm -rf node_modules dist && npm install --no-audit --no-fund && npm run build
 
