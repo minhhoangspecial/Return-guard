@@ -17,7 +17,7 @@ const FAQ_ITEMS = [
   ],
   [
     "Is my receipt photo stored?",
-    "We don't store the photo. It is sent to an AI service only to read the store, date and items. Cropping out names or card digits before uploading is a good habit.",
+    "We don't store the photo. It is processed only long enough to read the store, date and items, then discarded. Cropping out names or card digits before uploading is a good habit.",
   ],
   [
     "What if the store's policy can't be found?",

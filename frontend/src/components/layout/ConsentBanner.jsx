@@ -4,7 +4,7 @@ export function ConsentBanner({ onAccept }) {
       <p className="font-medium">Before you start</p>
       <p className="mt-1">
         DoReturn gives <b>estimated</b> return deadlines and can make mistakes. Always confirm with the store.
-        Your receipt photo is processed by Google Gemini to read it and is not stored by us.
+        Your receipt photo is processed automatically to read the store and purchase date and is not stored by us.
       </p>
       <p className="mt-2">
         <a className="underline" href="/disclaimer" target="_blank" rel="noopener">Disclaimer</a>

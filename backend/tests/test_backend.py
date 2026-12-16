@@ -63,6 +63,14 @@ class UtilityAndDomainTests(unittest.TestCase):
         self.assertEqual(reason, "upstream timeout")
         self.assertTrue(any("upstream timeout" in entry for entry in captured.output))
 
+    def test_describe_external_error_hides_provider_names(self):
+        raw = RuntimeError("429 RESOURCE_EXHAUSTED: Quota exceeded for models/gemini-2.5-flash on generativelanguage.googleapis.com")
+        with self.assertLogs("app.core.errors", level="WARNING") as captured:
+            reason = describe_external_error(raw)
+        self.assertNotIn("gemini", reason.lower())
+        self.assertNotIn("google", reason.lower())
+        self.assertTrue(any("gemini" in entry.lower() for entry in captured.output))
+
     def test_compute_deadlines_applies_product_exception(self):
         purchase = date(2026, 10, 1)
         policy = {

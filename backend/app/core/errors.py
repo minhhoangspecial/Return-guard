@@ -1,7 +1,13 @@
 """Domain exception hierarchy and external provider error formatting."""
 import logging
+import re
 
 logger = logging.getLogger(__name__)
+
+_SENSITIVE_PROVIDER_PATTERN = re.compile(
+    r"(gemini|googleapis|generativelanguage|google|tavily|openai|anthropic|models/|api[_-]?key|quota|resource_exhausted)",
+    re.IGNORECASE,
+)
 
 
 class AppError(Exception):
@@ -41,10 +47,15 @@ class CapacityExceededError(AppError):
 
 
 def describe_external_error(exc: Exception) -> str:
-    """Return a concise, user-safe reason for a failed external call while logging full details."""
+    """Return a concise, provider-agnostic reason for a failed external call while logging full details."""
     logger.warning("External lookup error (%s): %s", type(exc).__name__, exc)
     code = getattr(exc, "code", None) or getattr(getattr(exc, "response", None), "status_code", None)
-    status = getattr(exc, "status", None) or ""
-    label = " ".join(part for part in (str(code) if code else "", status) if part)
+    if code == 429:
+        return "The service is temporarily busy. Please try again in a moment."
+    if code in (401, 403, 500, 502, 503, 504):
+        return "The lookup service is temporarily unavailable. Please try again shortly."
+
     message = (getattr(exc, "message", None) or str(exc)).replace("\n", " ")[:220]
-    return f"{label}: {message}" if label else message
+    if _SENSITIVE_PROVIDER_PATTERN.search(message):
+        return "The lookup service is temporarily unavailable. Please try again shortly."
+    return message or "The lookup service is temporarily unavailable. Please try again shortly."

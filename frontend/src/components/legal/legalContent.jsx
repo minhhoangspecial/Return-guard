@@ -14,7 +14,7 @@ function DisclaimerBody() {
       </Paragraph>
       <Heading>Deadlines can be wrong</Heading>
       <Paragraph>
-        Receipts are read by an AI model and may be misread (dates, store names, items). Return policies are
+        Receipts are read automatically (optical text recognition) and may be misread (dates, store names, items). Return policies are
         found automatically from public web pages and may be incomplete, out of date, or differ by store location,
         membership level, payment method, season (e.g. holiday extensions), or product. A deadline shown as
         "Official policy" is still our best reading of a web page, not a promise from the store.
@@ -62,9 +62,9 @@ function PrivacyBody() {
       </Paragraph>
       <Heading>Who processes it</Heading>
       <Paragraph>
-        Your receipt photo is sent to Google's Gemini API to read it. Store names (and, for policy extraction, text of the
-        store's public policy pages) are sent to Gemini and to the Tavily search service. These providers process data
-        under their own terms and privacy policies.
+        Your receipt photo is processed through third-party cloud document-reading services solely to extract receipt details
+        and is not saved. Store names and public policy page text may be processed by third-party search and text-extraction
+        providers to locate official return policies. These providers handle data under their own terms and privacy policies.
       </Paragraph>
       <Heading>Please avoid personal data</Heading>
       <Paragraph>
