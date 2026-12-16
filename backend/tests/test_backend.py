@@ -434,6 +434,58 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(failed.status_code, 502)
         self.assertIn("Could not read the receipt", failed.json()["detail"])
 
+    def test_store_guides_api_sitemap_and_ssr_seo_pages(self):
+        # Store directory API is public (no X-Client-Id required)
+        list_res = self.client.get("/api/stores")
+        self.assertEqual(list_res.status_code, 200)
+        stores = list_res.json()
+        self.assertGreaterEqual(len(stores), 15)
+        slugs = {item["slug"] for item in stores}
+        self.assertIn("costco", slugs)
+        self.assertIn("walmart", slugs)
+        self.assertIn("canadian-tire", slugs)
+
+        # Single store detail API + 404 on unknown slug
+        costco_res = self.client.get("/api/stores/costco")
+        self.assertEqual(costco_res.status_code, 200)
+        self.assertEqual(costco_res.json()["name"], "Costco")
+        self.assertTrue(len(costco_res.json()["faqs"]) >= 2)
+        self.assertEqual(self.client.get("/api/stores/nonexistent-store").status_code, 404)
+
+        # Sitemap includes /stores and every store guide page
+        sitemap_res = self.client.get("/sitemap.xml")
+        self.assertEqual(sitemap_res.status_code, 200)
+        self.assertIn("<loc>https://doreturn.example/stores</loc>", sitemap_res.text)
+        self.assertIn("<loc>https://doreturn.example/stores/costco</loc>", sitemap_res.text)
+        self.assertIn("<loc>https://doreturn.example/stores/best-buy</loc>", sitemap_res.text)
+
+        # SSR SEO HTML injection for /, /stores, and /stores/costco
+        dist_dir = Path(self._tmpdir.name) / "fake_dist"
+        dist_dir.mkdir(parents=True, exist_ok=True)
+        (dist_dir / "index.html").write_text(
+            '<!doctype html><html><head><title>Old</title><meta name="description" content="old" /></head>'
+            '<body><div id="root"></div></body></html>',
+            encoding="utf-8",
+        )
+        with config.override_settings(make_test_settings(self._tmpdir.name, static_dir=dist_dir)):
+            home_res = self.client.get("/")
+            self.assertEqual(home_res.status_code, 200)
+            self.assertIn('"@type": "FAQPage"', home_res.text)
+            self.assertIn('href="/stores/costco"', home_res.text)
+
+            dir_res = self.client.get("/stores")
+            self.assertEqual(dir_res.status_code, 200)
+            self.assertIn('"@type": "BreadcrumbList"', dir_res.text)
+            self.assertIn("Costco Return Policy", dir_res.text)
+
+            store_res = self.client.get("/stores/costco")
+            self.assertEqual(store_res.status_code, 200)
+            self.assertIn("Costco Return Policy &amp; Deadline Calculator", store_res.text)
+            self.assertIn('href="https://doreturn.example/stores/costco"', store_res.text)
+            self.assertIn('"@type": "FAQPage"', store_res.text)
+
+            self.assertEqual(self.client.get("/stores/unknown-shop").status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

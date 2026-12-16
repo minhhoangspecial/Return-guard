@@ -1,0 +1,815 @@
+[
+  {
+    "slug": "costco",
+    "name": "Costco",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Warehouse Club",
+    "summary": "Costco has no fixed return deadline for most items under its satisfaction guarantee, with a strict 90-day limit on electronics and major appliances.",
+    "policy": {
+      "default_days": null,
+      "no_time_limit": true,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["electronics", "tv", "laptop", "computer", "tablet", "camera", "smartwatch", "cell phone"],
+          "days": 90,
+          "note": "Televisions, projectors, computers, touchscreen tablets, smart watches, cameras, aerial cameras, camcorders, MP3 players, and cellular phones must be returned within 90 days of receipt."
+        },
+        {
+          "match": ["major appliances", "refrigerator", "washer", "dryer", "dishwasher", "freezer", "range"],
+          "days": 90,
+          "note": "Major appliances (10 cu. ft. and above refrigerators, freezers, ranges, cooktops, over-the-range microwaves, range hoods, dishwashers, water heaters, washers, and dryers) have a 90-day return window."
+        },
+        {
+          "match": ["tires", "batteries"],
+          "days": null,
+          "note": "Covered by product-specific limited warranties rather than standard returns."
+        },
+        {
+          "match": ["cigarettes", "alcohol", "gift cards", "custom", "special order", "gold", "bullion"],
+          "days": 0,
+          "note": "Non-returnable where prohibited by law or for custom/special-order items, gift cards, and precious metals."
+        }
+      ],
+      "member_note": "Active Costco membership is required for purchases; warehouse returns can usually be looked up on your membership card even without a paper receipt.",
+      "conditions": "Most items can be returned at any Costco warehouse or online. Diamonds over 1.00 ct require original paperwork and gemologist verification.",
+      "source_url": "https://customerservice.costco.com/app/answers/answer_view/a_id/1191",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Track TVs, laptops, tablets, and major appliances carefully—the 90-day cutoff is strictly enforced.",
+      "If you lose the paper receipt, warehouse staff can usually look up the transaction via your Costco membership number."
+    ],
+    "faqs": [
+      {
+        "q": "How many days do you have to return electronics at Costco?",
+        "a": "Costco gives 90 days from the date you receive eligible electronics (TVs, computers, tablets, cameras, smart watches, and cell phones) as well as major appliances."
+      },
+      {
+        "q": "Does Costco have a return deadline for regular items?",
+        "a": "Most non-exception items at Costco have no fixed return deadline under Costco's Risk-Free 100% Satisfaction Guarantee, though store managers review unusual cases."
+      },
+      {
+        "q": "Can I return Costco items without a receipt?",
+        "a": "In most cases, yes—Costco can look up purchases using your membership card, though having the receipt and original packaging speeds up the refund."
+      }
+    ]
+  },
+  {
+    "slug": "walmart",
+    "name": "Walmart",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Department Store",
+    "summary": "Walmart offers a 90-day standard return window on most items, with shorter 30-day limits for consumer electronics and 14 days for postpaid wireless phones.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["electronics", "tv", "laptop", "computer", "tablet", "camera", "headphones", "gaming"],
+          "days": 30,
+          "note": "Most consumer electronics and accessories have a 30-day return window."
+        },
+        {
+          "match": ["cell phone", "wireless", "smartphone"],
+          "days": 14,
+          "note": "Postpaid wireless phones typically must be returned within 14 days."
+        },
+        {
+          "match": ["marketplace", "third-party"],
+          "days": 30,
+          "note": "Items sold by third-party Walmart Marketplace sellers typically have a 30-day window."
+        },
+        {
+          "match": ["gift cards", "opened software", "video games", "prescriptions"],
+          "days": 0,
+          "note": "Gift cards, prescriptions, and opened software or video games are generally non-returnable (defective games may be exchanged for the same title)."
+        }
+      ],
+      "member_note": "Walmart+ members may get free return pickup from home on eligible items, though the return window length is the same.",
+      "conditions": "Bring your receipt or order barcode and original packaging with all accessories. Holiday purchases often have extended January return dates.",
+      "source_url": "https://www.walmart.com/cp/returns/1231920",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Check whether an online item was sold by Walmart or a Marketplace seller—Marketplace returns usually follow a 30-day window.",
+      "Keep the serial-numbered box for TVs, laptops, and consoles."
+    ],
+    "faqs": [
+      {
+        "q": "What is Walmart's standard return window?",
+        "a": "Most items purchased directly from Walmart can be returned within 90 days of purchase or receipt."
+      },
+      {
+        "q": "How long do I have to return electronics to Walmart?",
+        "a": "Most electronics such as TVs, laptops, tablets, and cameras must be returned within 30 days, and wireless phones within 14 days."
+      },
+      {
+        "q": "Does Walmart Canada have the same return policy?",
+        "a": "Walmart Canada also uses a 90-day standard window for most items and a 30-day window for most electronics, though exact exclusions can differ slightly by province."
+      }
+    ]
+  },
+  {
+    "slug": "amazon",
+    "name": "Amazon",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Online Retail",
+    "summary": "Most items shipped from Amazon can be returned within 30 days of delivery, with extended windows for holiday purchases and exclusions for perishables and digital goods.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "delivery",
+      "exceptions": [
+        {
+          "match": ["baby registry"],
+          "days": 365,
+          "note": "Eligible items purchased off an Amazon Baby Registry may qualify for extended returns up to 365 days."
+        },
+        {
+          "match": ["mattress", "amazon renewed"],
+          "days": 90,
+          "note": "Amazon Renewed products generally include a 90-day replacement or refund window."
+        },
+        {
+          "match": ["grocery", "perishable", "digital", "gift cards", "hazardous"],
+          "days": 0,
+          "note": "Perishable groceries, digital downloads, and gift cards are generally not returnable."
+        }
+      ],
+      "member_note": "Amazon Prime does not usually extend the 30-day return window, but often provides more free drop-off return options.",
+      "conditions": "The return clock starts on the delivery date. Third-party sellers must offer policies at least as favorable as Amazon's, though restocking fees may apply to opened/damaged items.",
+      "source_url": "https://www.amazon.com/gp/help/customer/display.html?nodeId=GKM69DUUYKQWKWX7",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Amazon counts the 30-day window from the delivery date, not the order date.",
+      "Items bought during November–December often qualify for extended holiday returns through January 31."
+    ],
+    "faqs": [
+      {
+        "q": "Does Amazon's 30-day return window start on purchase or delivery?",
+        "a": "Amazon counts its 30-day return window from the date your package was delivered."
+      },
+      {
+        "q": "Can I return items sold by third-party sellers on Amazon?",
+        "a": "Yes, most third-party sellers on Amazon must accept returns within 30 days of delivery, though return shipping rules vary by seller."
+      },
+      {
+        "q": "Are groceries returnable on Amazon?",
+        "a": "Perishable grocery items are generally non-returnable, though you can contact Amazon support if an item arrives damaged or spoiled."
+      }
+    ]
+  },
+  {
+    "slug": "best-buy",
+    "name": "Best Buy",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Electronics",
+    "summary": "Best Buy US has a short 15-day return window for standard customers (up to 60 days for Plus/Total members), while Best Buy Canada offers 30 days on many items and 14–15 days on phones and computers.",
+    "policy": {
+      "default_days": 15,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["cell phone", "activatable", "mobile"],
+          "days": 14,
+          "note": "Activatable devices (cell phones, cellular tablets/watches, hotspots) must be returned within 14 days and may carry a restocking fee."
+        },
+        {
+          "match": ["major appliances"],
+          "days": 15,
+          "note": "Major appliances have a 15-day return window for standard shoppers (60 days for My Best Buy Plus/Total members in the US)."
+        },
+        {
+          "match": ["opened software", "digital", "gift cards", "final sale", "clearance"],
+          "days": 0,
+          "note": "Opened software, digital downloads, gift cards, and final-sale items are non-returnable."
+        }
+      ],
+      "member_note": "In the US, My Best Buy Plus and Total members receive an extended 60-day return window on most products (excluding activatable devices). In Canada, many non-mobile items carry a 30-day window.",
+      "conditions": "Items must be in like-new condition with all original packaging, cables, and accessories. Restocking fees may apply to opened cameras, drones, projectors, and activatable devices.",
+      "source_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Best Buy has one of the shortest standard electronics windows (15 days in the US)—set your calendar reminder immediately.",
+      "Check restocking fee rules before opening drones, DSLR cameras, lenses, or unlocked phones."
+    ],
+    "faqs": [
+      {
+        "q": "How many days do I have to return an item to Best Buy?",
+        "a": "Standard shoppers in the US have 15 days (14 days for activatable devices). My Best Buy Plus and Total members get 60 days on most products."
+      },
+      {
+        "q": "Is Best Buy Canada's return window longer?",
+        "a": "Best Buy Canada offers 30 days on many items, though computers, tablets, wearable tech, drones, and mobile phones often have shorter 14-to-15-day or unopened-only rules."
+      },
+      {
+        "q": "Does Best Buy charge a restocking fee?",
+        "a": "Best Buy may charge a restocking fee on opened activatable devices, cameras, lenses, drones, projectors, and certain specialty items where permitted by law."
+      }
+    ]
+  },
+  {
+    "slug": "target",
+    "name": "Target",
+    "region": "US",
+    "default_country": "US",
+    "category": "Department Store",
+    "summary": "Target gives 90 days for most unopened or gently used items, 30 days for electronics, 14 days for Apple products, and up to 1 year for Target-owned brands.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["electronics", "entertainment", "headphones", "gaming", "tv"],
+          "days": 30,
+          "note": "Electronics and entertainment items must be returned within 30 days."
+        },
+        {
+          "match": ["apple", "mobile", "cell phone"],
+          "days": 14,
+          "note": "Apple products (excluding Beats) and mobile phones have a 14-day return window."
+        },
+        {
+          "match": ["target brand", "up&up", "good & gather", "cat & jack", "threshold"],
+          "days": 365,
+          "note": "Target-owned brands can generally be returned within 1 year with a receipt."
+        },
+        {
+          "match": ["opened video games", "opened music", "opened software", "gift cards", "collectibles"],
+          "days": 0,
+          "note": "Opened music, movies, video games, software, and trading cards/collectibles are generally non-returnable."
+        }
+      ],
+      "member_note": "Target Circle Card (formerly RedCard) holders receive an extra 30 days on most returns (excluding electronics, mobile, and fixed-window exceptions).",
+      "conditions": "Items must be returned with a receipt, order barcode, or the payment card used. Target Plus third-party seller items may have separate rules.",
+      "source_url": "https://help.target.com/help/subcategoryarticle?childcat=Returns&parentcat=Returns+%26+Exchanges",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Apple devices bought at Target have only a 14-day return window—much shorter than Target's 90-day standard window.",
+      "Target-owned brands (like Cat & Jack, Threshold, and Goodfellow) carry a 1-year satisfaction window with receipt."
+    ],
+    "faqs": [
+      {
+        "q": "What is Target's return policy for electronics?",
+        "a": "Most electronics and entertainment items must be returned within 30 days, while Apple products and mobile phones have a 14-day window."
+      },
+      {
+        "q": "Do Target Circle Card holders get longer returns?",
+        "a": "Yes, Target Circle Card holders generally get an extra 30 days on standard returns, bringing most purchases to 120 days."
+      },
+      {
+        "q": "How long is Target's owned-brand return window?",
+        "a": "Most Target-owned brands can be returned within 365 days (1 year) with proof of purchase."
+      }
+    ]
+  },
+  {
+    "slug": "ikea",
+    "name": "IKEA",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Home & Furniture",
+    "summary": "IKEA offers up to 365 days to return new, unopened items and 180 days for opened items (with a 90-day comfort exchange policy for mattresses).",
+    "policy": {
+      "default_days": 365,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["opened", "assembled", "furniture"],
+          "days": 180,
+          "note": "Opened or gently used items can generally be returned within 180 days in the US (conditions vary slightly by country)."
+        },
+        {
+          "match": ["mattress"],
+          "days": 90,
+          "note": "Mattresses typically qualify for a one-time comfort exchange within 90 days."
+        },
+        {
+          "match": ["custom", "cut fabric", "as-is", "plants", "food"],
+          "days": 0,
+          "note": "Custom countertops, cut fabric, As-Is items, and items that are dirty, stained, or modified are generally excluded."
+        }
+      ],
+      "member_note": "Scanning your free IKEA Family card at checkout automatically stores your receipt history for easier returns.",
+      "conditions": "Proof of purchase and government-issued ID may be required. Refunds return to the original payment method.",
+      "source_url": "https://www.ikea.com/us/en/customer-service/returns-claims/",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Keep items unopened if you aren't sure—unopened IKEA items get a full 365 days, while opened items have a shorter 180-day window.",
+      "Scan your free IKEA Family membership at checkout so you never lose proof of purchase."
+    ],
+    "faqs": [
+      {
+        "q": "Can I return assembled furniture to IKEA?",
+        "a": "In many cases yes, within IKEA's opened-item return window (typically 180 days in the US) as long as the item is clean, undamaged, and resellable."
+      },
+      {
+        "q": "How long do I have to return unopened IKEA items?",
+        "a": "New, unopened IKEA items in their original packaging can generally be returned within 365 days with proof of purchase."
+      },
+      {
+        "q": "Can I return a mattress to IKEA?",
+        "a": "IKEA generally offers a 90-day mattress exchange policy (one exchange per purchase) rather than a standard cash refund once opened."
+      }
+    ]
+  },
+  {
+    "slug": "apple",
+    "name": "Apple Store",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Electronics",
+    "summary": "Apple gives 14 calendar days from the date you receive your product to return most hardware purchased directly from the Apple Store.",
+    "policy": {
+      "default_days": 14,
+      "no_time_limit": false,
+      "counted_from": "delivery",
+      "exceptions": [
+        {
+          "match": ["gift cards", "opened software", "electronic software", "apple developer"],
+          "days": 0,
+          "note": "Opened software, electronic software downloads, and Apple Gift Cards are not eligible for return."
+        }
+      ],
+      "member_note": "Holiday purchases made during Apple's November–December holiday window typically receive an extended return deadline into early January.",
+      "conditions": "Return hardware with original packaging, cables, manuals, and accessories. Sign out of Find My / iCloud and erase the device before returning.",
+      "source_url": "https://www.apple.com/shop/help/returns_refund",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Apple's 14-day window is strict and counts calendar days—set a reminder for day 7 and day 11.",
+      "Turn off Find My and factory-reset your iPhone, iPad, or Mac before bringing it to the store."
+    ],
+    "faqs": [
+      {
+        "q": "How long is the Apple Store return policy?",
+        "a": "You have 14 calendar days from the date you receive your item to initiate a return for most Apple hardware."
+      },
+      {
+        "q": "Can I return an opened iPhone or MacBook to Apple?",
+        "a": "Yes, opened Apple hardware can be returned within 14 days as long as it is undamaged and includes all original accessories and packaging."
+      },
+      {
+        "q": "Does Apple charge a restocking fee?",
+        "a": "Apple does not charge a restocking fee on standard returns within the 14-day window in the US and Canada."
+      }
+    ]
+  },
+  {
+    "slug": "home-depot",
+    "name": "The Home Depot",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Hardware & Home",
+    "summary": "The Home Depot provides a 90-day standard return window on most merchandise, with shorter windows for furniture, gas-powered equipment, and major appliances.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["furniture", "gas equipment", "generator", "consumer electronics", "lawn mower"],
+          "days": 30,
+          "note": "Furniture, area rugs, gas-powered outdoor equipment, generators, and consumer electronics typically have a 30-day window."
+        },
+        {
+          "match": ["major appliances", "refrigerator", "washer", "dryer", "dishwasher"],
+          "days": 2,
+          "note": "Major appliances must be inspected at delivery and damage/defects reported within 48 hours."
+        },
+        {
+          "match": ["perennials", "trees", "shrubs", "live plants"],
+          "days": 365,
+          "note": "Perennials, trees, and shrubs often carry a 1-year guarantee with receipt."
+        },
+        {
+          "match": ["custom", "tinted paint", "cut wire", "cut blinds", "gift cards"],
+          "days": 0,
+          "note": "Custom-ordered items, tinted paint, cut wire/chain/blinds, and gift cards are non-returnable."
+        }
+      ],
+      "member_note": "Purchases made with The Home Depot Consumer Credit Card or Pro Xtra account may qualify for up to 365 days on standard returns in the US.",
+      "conditions": "Valid proof of purchase is required for most returns. Gas-powered tools must be drained of fuel before returning.",
+      "source_url": "https://www.homedepot.com/c/Return_Policy",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Inspect delivered major appliances immediately—Home Depot gives only 48 hours to refuse or report delivery issues.",
+      "Link your card to a free Pro Xtra account or email receipts so you never lose proof of purchase."
+    ],
+    "faqs": [
+      {
+        "q": "What is Home Depot's standard return window?",
+        "a": "Most new, unopened merchandise can be returned within 90 days of purchase with proof of purchase."
+      },
+      {
+        "q": "What is Home Depot's return policy on major appliances?",
+        "a": "Major appliances generally cannot be returned once accepted after delivery unless damage or defects are reported within 48 hours."
+      },
+      {
+        "q": "Can I return tinted paint to Home Depot?",
+        "a": "Custom-tinted paint and custom-cut items (blinds, wire, chain, lumber) are generally non-returnable."
+      }
+    ]
+  },
+  {
+    "slug": "sephora",
+    "name": "Sephora",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Beauty",
+    "summary": "Sephora accepts new or gently used products within 30 days for a full refund to the original payment method, and days 31–60 for store credit or exchange.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["store credit", "exchange"],
+          "days": 60,
+          "note": "Returns made between 31 and 60 days after purchase qualify for store credit or exchange rather than an original-payment refund."
+        },
+        {
+          "match": ["final sale", "gift cards"],
+          "days": 0,
+          "note": "Final-sale items and gift cards are non-returnable."
+        }
+      ],
+      "member_note": "Beauty Insider accounts track purchase history, making receipt lookup easier in-store.",
+      "conditions": "Products must be new or gently used. Online purchases returned by mail must be received within the window to receive a full refund.",
+      "source_url": "https://www.sephora.com/beauty/returns-exchanges",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Aim to return within 30 days if you want money back on your card—between days 31 and 60 you only receive store credit.",
+      "Mail returns need transit time, so drop off in-store if you are close to day 30."
+    ],
+    "faqs": [
+      {
+        "q": "Can I return opened makeup or skincare to Sephora?",
+        "a": "Yes, Sephora accepts new or gently used products within 30 days for a full refund and within 31–60 days for store credit or exchange."
+      },
+      {
+        "q": "What happens if I return a Sephora item after 30 days?",
+        "a": "Between 31 and 60 days after purchase, Sephora generally offers store credit or an exchange instead of refunding your original payment method."
+      },
+      {
+        "q": "Can I return online Sephora orders in-store?",
+        "a": "Yes, most Sephora.com and Sephora.ca orders can be returned in-store with your order confirmation email or Beauty Insider account."
+      }
+    ]
+  },
+  {
+    "slug": "lululemon",
+    "name": "lululemon",
+    "region": "US & Canada",
+    "default_country": "CA",
+    "category": "Apparel",
+    "summary": "lululemon offers a 30-day return window for unworn, unwashed items with tags attached; We Made Too Much sale items can be returned for store credit by free lululemon members.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["we made too much", "sale", "markdown"],
+          "days": 30,
+          "note": "Markdown / We Made Too Much items are final sale for guests, but free lululemon Essential members can return them in-store for store credit within 30 days."
+        },
+        {
+          "match": ["underwear", "face masks", "water bottles", "gift cards"],
+          "days": 0,
+          "note": "Underwear, face masks, opened personal items, and gift cards are final sale."
+        }
+      ],
+      "member_note": "Joining the free lululemon Membership unlocks in-store credit returns on We Made Too Much markdowns and receipt-free returns.",
+      "conditions": "Items must be unwashed, unworn, and have original hang tags attached. Proof of purchase required.",
+      "source_url": "https://info.lululemon.com/help/returns",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Keep the rip tag and hang tag attached until you are certain about the fit.",
+      "Sign up for the free lululemon Membership before buying We Made Too Much items so you can get store credit if they don't fit."
+    ],
+    "faqs": [
+      {
+        "q": "How many days do I have to return lululemon items?",
+        "a": "lululemon accepts returns within 30 days of purchase or delivery for unworn, unwashed items with original tags attached."
+      },
+      {
+        "q": "Can I return We Made Too Much sale items at lululemon?",
+        "a": "Yes—if you have a free lululemon Membership, eligible We Made Too Much items can be returned in-store for a gift card/store credit within 30 days."
+      },
+      {
+        "q": "Does lululemon accept returns without tags?",
+        "a": "Standard returns require original tags attached and unworn condition; defective gear may be evaluated separately under lululemon's Quality Promise."
+      }
+    ]
+  },
+  {
+    "slug": "nike",
+    "name": "Nike",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Apparel",
+    "summary": "Nike offers a generous 60-day return window for Nike Members on most shoes and apparel—even after trying them out—while guest/non-member orders may have a 30-day window.",
+    "policy": {
+      "default_days": 60,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["guest", "non-member"],
+          "days": 30,
+          "note": "Orders placed without a free Nike Member account may be limited to 30 days depending on region."
+        },
+        {
+          "match": ["apple watch", "electronics"],
+          "days": 14,
+          "note": "Nike-branded Apple Watch models typically follow a 14-day return window."
+        },
+        {
+          "match": ["gift cards", "custom", "final sale"],
+          "days": 0,
+          "note": "Gift cards and explicitly marked final-sale items are non-returnable."
+        }
+      ],
+      "member_note": "Free Nike Membership gives 60-day returns and free return shipping on eligible Nike.com orders.",
+      "conditions": "After 30 days, items generally must be unworn and unwashed in some regions; always check your local Nike store policy.",
+      "source_url": "https://www.nike.com/help/a/returns-policy",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Always check out signed into a free Nike Member account to unlock the 60-day window and free return labels.",
+      "Keep the shoe box until you decide to keep the pair."
+    ],
+    "faqs": [
+      {
+        "q": "Can I return worn running shoes to Nike?",
+        "a": "In many regions, Nike allows you to try shoes and return them within the return window if they don't work for you, though conditions apply after 30 days."
+      },
+      {
+        "q": "How long is Nike's return policy?",
+        "a": "Nike Members typically get 60 days from purchase or delivery for most items; guest orders or certain regions may use a 30-day window."
+      },
+      {
+        "q": "Can I return Nike.com orders to a physical Nike store?",
+        "a": "Yes, most eligible Nike.com purchases can be returned to participating Nike stores with your order confirmation."
+      }
+    ]
+  },
+  {
+    "slug": "zara",
+    "name": "Zara",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Apparel",
+    "summary": "Zara gives 30 days from the shipping confirmation date (online) or purchase date (in-store) to return unworn items with original tags.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["swimwear", "lingerie", "underwear", "earrings", "cosmetics", "fragrance", "custom"],
+          "days": 0,
+          "note": "Opened cosmetics/fragrances, earrings, underwear, customized items, and swimwear without hygiene liners are non-returnable."
+        }
+      ],
+      "member_note": "In-store returns of online orders are free, whereas mail/drop-off returns often deduct a flat return shipping fee.",
+      "conditions": "Items must be in original condition with all internal and external tags attached. Show your paper receipt or Zara app QR receipt.",
+      "source_url": "https://www.zara.com/us/en/help-center/HowToReturn",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "For online Zara orders, the 30-day clock starts on the shipping confirmation date—not the day the box arrives.",
+      "Return online orders at a Zara store to avoid the mail return fee."
+    ],
+    "faqs": [
+      {
+        "q": "When does Zara's 30-day return period start?",
+        "a": "For online orders, Zara starts the 30-day return window from the shipping confirmation email date; for in-store purchases, it starts from the purchase date."
+      },
+      {
+        "q": "Does Zara charge a return fee?",
+        "a": "In-store returns are generally free, while mailed or third-party drop-off returns usually incur a small fee deducted from your refund."
+      },
+      {
+        "q": "Can I return Zara sale items?",
+        "a": "Yes, standard sale apparel can normally be returned within 30 days unless marked final sale or excluded for hygiene reasons."
+      }
+    ]
+  },
+  {
+    "slug": "canadian-tire",
+    "name": "Canadian Tire",
+    "region": "Canada",
+    "default_country": "CA",
+    "category": "Hardware & Home",
+    "summary": "Canadian Tire offers a 90-day standard return window on unopened items with a receipt, with shorter 30-day limits for electronics and select seasonal gear.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["electronics", "appliances", "cameras", "gps", "tablets"],
+          "days": 30,
+          "note": "Consumer electronics and select appliances generally have a 30-day return window and must be in original packaging."
+        },
+        {
+          "match": ["opened software", "gift cards", "tinted paint", "cut keys", "ammunition", "propane", "clearance"],
+          "days": 0,
+          "note": "Tinted paint, cut keys/chain, gift cards, opened software, propane cylinders, and final-sale clearance items are non-returnable."
+        }
+      ],
+      "member_note": "Scanning your Triangle Rewards card helps track transactions, though keeping your paper or emailed receipt is still recommended.",
+      "conditions": "Items must be unused, in original packaging, and accompanied by a receipt. Gas-powered items must be emptied of fuel.",
+      "source_url": "https://www.canadiantire.ca/en/customer-service/returns.html",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Individual Canadian Tire stores are dealer-owned, so always bring your receipt and original packaging to avoid store-level friction.",
+      "Opened items may only qualify for an exchange or store credit depending on product category."
+    ],
+    "faqs": [
+      {
+        "q": "How many days do you have to return something to Canadian Tire?",
+        "a": "Canadian Tire provides 90 days for most new, unopened products in original packaging with a receipt."
+      },
+      {
+        "q": "Can I return opened items to Canadian Tire?",
+        "a": "Opened items are generally accepted only if defective (for exchange/repair) or at store discretion, and electronics usually have a 30-day limit."
+      },
+      {
+        "q": "Can I return an item to any Canadian Tire location?",
+        "a": "Most standard purchases can be returned to any Canadian Tire store in Canada with proof of purchase, though large/special items may need to return to the original store."
+      }
+    ]
+  },
+  {
+    "slug": "winners",
+    "name": "Winners / HomeSense / Marshalls",
+    "region": "Canada",
+    "default_country": "CA",
+    "category": "Department Store",
+    "summary": "Winners, HomeSense, and Marshalls in Canada offer a 30-day return window with receipt for a refund to the original payment method (10 days for select jewelry and runway items).",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["fine jewelry", "runway", "designer"],
+          "days": 10,
+          "note": "Select high-value jewelry and Runway items must be returned within 10 days with tags and receipt."
+        },
+        {
+          "match": ["swimwear", "lingerie", "opened beauty", "food", "gift cards", "final sale"],
+          "days": 0,
+          "note": "Opened cosmetics, food items, swimwear/intimates without hygiene liners, and gift cards are non-returnable."
+        }
+      ],
+      "member_note": "TJX Canada Style+ members can opt into emailed digital receipts so you don't have to keep thermal paper slips.",
+      "conditions": "Items must be unused with price tags attached. Returns after 30 days or without a receipt may only receive store credit at the store's discretion (ID required).",
+      "source_url": "https://www.winners.ca/en/returns",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Keep price tags attached—Winners and Marshalls will generally refuse returns if the original price ticket has been removed.",
+      "Items bought at Winners can only be returned to Winners (not cross-returned to HomeSense or Marshalls)."
+    ],
+    "faqs": [
+      {
+        "q": "How long do I have to return items to Winners or Marshalls?",
+        "a": "You have 30 days from purchase with a receipt for a refund to your original payment method (10 days for select fine jewelry and Runway items)."
+      },
+      {
+        "q": "Can I return a Winners item to Marshalls or HomeSense?",
+        "a": "No, even though they are all TJX Canada banners, items must be returned to the same banner where you bought them."
+      },
+      {
+        "q": "What happens if I return to Winners after 30 days?",
+        "a": "Returns after 30 days with a receipt may be issued as a merchandise credit (store gift card) at current selling price, subject to store policy."
+      }
+    ]
+  },
+  {
+    "slug": "shoppers-drug-mart",
+    "name": "Shoppers Drug Mart",
+    "region": "Canada",
+    "default_country": "CA",
+    "category": "Beauty & Pharmacy",
+    "summary": "Shoppers Drug Mart accepts returns on most merchandise within 30 days with a receipt, excluding prescriptions, gift cards, and select personal/hygiene items.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["electronics", "gaming", "video games"],
+          "days": 30,
+          "note": "Electronics and video games must be unopened and in original sealed packaging within 30 days."
+        },
+        {
+          "match": ["prescriptions", "gift cards", "prepaid cards", "opened personal care", "tobacco", "lottery"],
+          "days": 0,
+          "note": "Prescription medications, gift/prepaid cards, lottery tickets, and opened intimate/personal hygiene items are non-returnable."
+        }
+      ],
+      "member_note": "If you redeemed or earned PC Optimum points on the purchase, points will be adjusted when the item is refunded.",
+      "conditions": "Original receipt is required. Cosmetics and skincare returns may vary depending on whether the item is unopened or caused an adverse reaction.",
+      "source_url": "https://www.shoppersdrugmart.ca/en/returns",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Do not break the seal on electronics or Nintendo/PlayStation games bought with PC Optimum points unless you are sure you're keeping them.",
+      "Check your receipt for the exact store location if returning high-value cosmetics or electronics."
+    ],
+    "faqs": [
+      {
+        "q": "What is Shoppers Drug Mart's return window?",
+        "a": "Most eligible products can be returned within 30 days of purchase with the original receipt."
+      },
+      {
+        "q": "Can I return opened electronics to Shoppers Drug Mart?",
+        "a": "No, electronics and video games generally must be unopened in their original sealed packaging to be refunded."
+      },
+      {
+        "q": "What happens to PC Optimum points when I make a return?",
+        "a": "Points earned on the returned purchase are deducted, and redeemed points are generally adjusted back according to PC Optimum rules."
+      }
+    ]
+  },
+  {
+    "slug": "old-navy",
+    "name": "Old Navy / Gap / Banana Republic",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Apparel",
+    "summary": "Old Navy, Gap, Banana Republic, and Athleta offer a 30-day return window from the delivery or purchase date for unwashed, unworn clothing.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "delivery",
+      "exceptions": [
+        {
+          "match": ["final sale", "face masks", "gift cards", "opened personal care"],
+          "days": 0,
+          "note": "Items marked Final Sale, gift cards, and opened personal care items cannot be returned."
+        }
+      ],
+      "member_note": "Free returns by mail or in-store are available for most online orders in the US and Canada.",
+      "conditions": "Merchandise must be unwashed and unworn with original tags attached. Final Sale items are excluded.",
+      "source_url": "https://oldnavy.gap.com/customerService/info.do?cid=81264",
+      "confidence": "high",
+      "verified_at": "2026-12-15"
+    },
+    "tips": [
+      "Watch for 'Final Sale' labels on deeply discounted clearance items—they cannot be returned or exchanged.",
+      "Online orders count 30 days from the delivery date, not the order date."
+    ],
+    "faqs": [
+      {
+        "q": "How long do I have to return clothes to Old Navy or Gap?",
+        "a": "Old Navy, Gap, Banana Republic, and Athleta give 30 days from the delivery date (online) or purchase date (in-store)."
+      },
+      {
+        "q": "Can I return Old Navy online orders in-store?",
+        "a": "Yes, eligible online orders can be returned in-store for free using your order confirmation or packing slip."
+      },
+      {
+        "q": "Are Old Navy clearance items returnable?",
+        "a": "Regular markdowns are returnable within 30 days, but items explicitly marked 'Final Sale' cannot be returned."
+      }
+    ]
+  }
+]

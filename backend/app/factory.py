@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import get_settings
 from app.core.middleware import add_security_headers
 from app.db.database import init_db
-from app.routers import admin, health, policies, privacy, receipts, reports, scan, seo
+from app.routers import admin, health, policies, privacy, receipts, reports, scan, seo, stores
 from app.routers.error_handlers import register_error_handlers
 
 
@@ -22,7 +22,7 @@ def _register_middleware(app: FastAPI) -> None:
 
 
 def _register_routers(app: FastAPI) -> None:
-    for module in (health, scan, receipts, policies, reports, privacy, admin, seo):
+    for module in (health, scan, receipts, policies, reports, privacy, admin, stores, seo):
         app.include_router(module.router)
 
 

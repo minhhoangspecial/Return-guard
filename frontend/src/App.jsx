@@ -11,6 +11,7 @@ import { ReceiptList } from "./components/receipt/ReceiptList.jsx";
 import { ReceiptReview } from "./components/receipt/ReceiptReview.jsx";
 import { ReceiptUpload } from "./components/receipt/ReceiptUpload.jsx";
 import { ReportModal } from "./components/report/ReportModal.jsx";
+import { PopularStoresStrip } from "./components/stores/PopularStoresStrip.jsx";
 import { useConsent } from "./hooks/useConsent.js";
 import { useDeadlineNotifications } from "./hooks/useDeadlineNotifications.js";
 import { useReceipts } from "./hooks/useReceipts.js";
@@ -60,6 +61,7 @@ export default function App() {
       </div>
 
       <HowItWorks />
+      <PopularStoresStrip />
       <Faq />
       <AppFooter onOpenReport={() => setReportingTarget({})} />
 

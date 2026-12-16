@@ -1,4 +1,4 @@
-"""SEO HTML routes, robots.txt, and sitemap.xml."""
+"""SEO HTML routes, store policy guide routes, robots.txt, and sitemap.xml."""
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
@@ -17,6 +17,12 @@ def _make_seo_page_handler(path: str):
 
 for _route_path in seo_service.SEO_PAGES:
     router.add_api_route(_route_path, _make_seo_page_handler(_route_path), methods=["GET"])
+
+
+@router.get("/stores/{slug}")
+def store_guide_page(slug: str):
+    html = seo_service.render_store_seo_html(slug)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/robots.txt")

@@ -19,6 +19,7 @@ export function AppFooter({ onOpenReport }) {
         decision. Always confirm with the store before returning an item. Not affiliated with any store.
       </p>
       <div className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-3 sm:justify-start">
+        <a className="underline" href="/stores">Store policies</a>
         <a className="underline" href="/disclaimer">Disclaimer</a>
         <a className="underline" href="/terms">Terms</a>
         <a className="underline" href="/privacy">Privacy</a>
