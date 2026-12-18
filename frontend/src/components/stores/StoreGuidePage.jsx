@@ -93,10 +93,16 @@ export function StoreGuidePage({ slug }) {
         </a>
         <div className="flex items-center gap-2">
           <a
+            href="/holiday-returns-2026"
+            className="hidden rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 sm:inline-block"
+          >
+            Holiday 2026
+          </a>
+          <a
             href="/stores"
             className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            All stores
+            All 32 stores
           </a>
           <a
             href="/"

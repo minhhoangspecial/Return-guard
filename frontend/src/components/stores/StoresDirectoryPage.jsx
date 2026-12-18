@@ -94,11 +94,19 @@ export function StoresDirectoryPage() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search stores (e.g. Costco, Best Buy, IKEA, Canadian Tire)…"
+              placeholder="Search 32 stores (e.g. Costco, Best Buy, Lowe's, Canadian Tire)…"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />
           </div>
 
+          <div className="mt-3">
+            <a
+              href="/holiday-returns-2026"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
+            >
+              2026 Holiday Return Deadlines (Jan 2027 extensions) →
+            </a>
+          </div>
           {categories.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {categories.map((category) => (

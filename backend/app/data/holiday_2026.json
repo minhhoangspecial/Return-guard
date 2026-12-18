@@ -1,0 +1,115 @@
+{
+  "title": "Holiday Return Deadlines 2026–2027",
+  "subtitle": "Extended Christmas & holiday shopping return windows at major US & Canadian retailers. Always confirm exact exclusions on the store's official page.",
+  "updated": "2026-12-17",
+  "stores": [
+    {
+      "slug": "amazon",
+      "name": "Amazon",
+      "purchase_window": "Nov 1 – Dec 31, 2026",
+      "return_deadline": "2027-01-31",
+      "deadline_label": "Jan 31, 2027",
+      "exceptions": "Apple-branded items purchased during this window must be returned by Jan 15, 2027. Perishables and digital goods are non-returnable.",
+      "source_url": "https://www.amazon.com/gp/help/customer/display.html?nodeId=GKM69DUUYKQWKWX7"
+    },
+    {
+      "slug": "walmart",
+      "name": "Walmart",
+      "purchase_window": "Oct 1 – Dec 31, 2026",
+      "return_deadline": "2027-01-31",
+      "deadline_label": "Jan 31, 2027",
+      "exceptions": "Wireless postpaid phones, major appliances, select Dyson/marketplace items, and opened software keep shorter standard limits.",
+      "source_url": "https://www.walmart.com/cp/returns/1231920"
+    },
+    {
+      "slug": "target",
+      "name": "Target",
+      "purchase_window": "Nov 1 – Dec 24, 2026",
+      "return_deadline": "2027-01-24",
+      "deadline_label": "Jan 24, 2027 (Electronics) · Jan 8, 2027 (Apple/Mobile)",
+      "exceptions": "Target's holiday clock starts Dec 26, 2026: most electronics get 30 days (Jan 24, 2027), while Apple, Beats, and mobile phones get 14 days (Jan 8, 2027). Standard items retain 90 days.",
+      "source_url": "https://help.target.com/help/subcategoryarticle?childcat=Returns&parentcat=Returns+%26+Exchanges"
+    },
+    {
+      "slug": "best-buy",
+      "name": "Best Buy",
+      "purchase_window": "Oct 30 – Dec 31, 2026",
+      "return_deadline": "2027-01-15",
+      "deadline_label": "Jan 15, 2027 (Standard) · Jan 31, 2027 (Plus/Total)",
+      "exceptions": "Activatable cellular devices keep their strict 14-day window; My Best Buy Plus/Total members receive extended January deadlines.",
+      "source_url": "https://www.bestbuy.com/site/help-topics/return-exchange-policy/pcmcat260800050014.c"
+    },
+    {
+      "slug": "apple",
+      "name": "Apple Store",
+      "purchase_window": "Nov 8 – Dec 25, 2026",
+      "return_deadline": "2027-01-08",
+      "deadline_label": "Jan 8, 2027",
+      "exceptions": "Items received between Nov 8 and Dec 25, 2026 can be returned through Jan 8, 2027. Purchases after Dec 25 revert to the standard 14-day rule.",
+      "source_url": "https://www.apple.com/shop/help/returns_refund"
+    },
+    {
+      "slug": "costco",
+      "name": "Costco",
+      "purchase_window": "Year-round",
+      "return_deadline": null,
+      "deadline_label": "No fixed deadline (90 days from receipt on electronics)",
+      "exceptions": "Costco does not need a holiday extension on general items, and its strict 90-day limit on TVs, laptops, tablets, phones, and major appliances still counts 90 days from receipt.",
+      "source_url": "https://customerservice.costco.com/app/answers/answer_view/a_id/1191"
+    },
+    {
+      "slug": "home-depot",
+      "name": "The Home Depot",
+      "purchase_window": "No blanket extension",
+      "return_deadline": null,
+      "deadline_label": "Standard 90 days (30 days on holiday decor)",
+      "exceptions": "The Home Depot generally does not extend its 90-day window for the holidays, and seasonal holiday decorations typically have a 30-day return limit.",
+      "source_url": "https://www.homedepot.com/c/Return_Policy"
+    },
+    {
+      "slug": "sephora",
+      "name": "Sephora",
+      "purchase_window": "Late Oct – Dec 2026",
+      "return_deadline": "2027-01-31",
+      "deadline_label": "Late Jan 2027 (typically ~Jan 31)",
+      "exceptions": "Holiday gift purchases typically qualify for extended returns/exchanges into late January; verify your exact gift receipt date.",
+      "source_url": "https://www.sephora.com/beauty/returns-exchanges"
+    },
+    {
+      "slug": "tj-maxx",
+      "name": "TJ Maxx",
+      "purchase_window": "Mid-Oct – Dec 24, 2026",
+      "return_deadline": "2027-01-25",
+      "deadline_label": "Late Jan 2027 (store credit after cutoff)",
+      "exceptions": "Holiday purchases generally extend into late January for a full refund with tags and gift/regular receipt.",
+      "source_url": "https://tjmaxx.tjx.com/store/jump/topic/return-policy/2400001"
+    },
+    {
+      "slug": "indigo",
+      "name": "Indigo / Chapters",
+      "purchase_window": "Nov – Dec 2026",
+      "return_deadline": "2027-01-31",
+      "deadline_label": "Extended Jan 2027 window (varies by item)",
+      "exceptions": "Books and lifestyle gifts bought during the holiday window qualify for extended January returns with receipt or gift receipt.",
+      "source_url": "https://www.indigo.ca/en-ca/help/returns/"
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Which stores extend return deadlines for Christmas 2026 gifts?",
+      "a": "Amazon, Walmart, Target, Best Buy, Apple, Sephora, TJ Maxx, and Indigo offer extended holiday return deadlines into January 2027 for purchases made in November and December 2026."
+    },
+    {
+      "q": "When is the Amazon holiday return deadline for 2026?",
+      "a": "Most items bought on Amazon between November 1 and December 31, 2026 can be returned through January 31, 2027 (Apple items must be returned by January 15, 2027)."
+    },
+    {
+      "q": "Does Target extend returns for Apple products during the holidays?",
+      "a": "Yes—Target starts its 14-day clock for Apple, Beats, and mobile phones on December 26, making the holiday return deadline January 8, 2027 (and January 24, 2027 for other electronics)."
+    },
+    {
+      "q": "Does Costco change its 90-day electronics rule for the holidays?",
+      "a": "No. Costco's 90-day limit on TVs, computers, tablets, smartwatches, phones, and major appliances always counts 90 days from the date of receipt."
+    }
+  ]
+}

@@ -20,3 +20,11 @@ export async function fetchStoreGuide(slug) {
   }
   return response.json();
 }
+
+export async function fetchHoliday2026Guide() {
+  const response = await fetch("/api/stores/holiday-2026");
+  if (!response.ok) {
+    throw new Error("Could not load holiday return deadlines.");
+  }
+  return response.json();
+}

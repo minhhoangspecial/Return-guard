@@ -17,12 +17,24 @@ export function PopularStoresStrip() {
           Popular store return policies
         </h2>
         <a href="/stores" className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline">
-          Browse all 16 stores →
+          Browse all 32 stores →
         </a>
       </div>
       <p className="mt-1 text-sm text-slate-600">
-        Check return windows, product exceptions, and calculate your exact last return day for major US &amp; Canadian stores.
+        Check return windows, product exceptions, and download calendar reminders for major US &amp; Canadian stores.
       </p>
+
+      <a
+        href="/holiday-returns-2026"
+        className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200 transition hover:bg-amber-100/70"
+      >
+        <span>
+          <strong className="font-semibold">2026 Holiday Return Deadlines:</strong> See extended January 2027 cutoffs
+          for Amazon, Walmart, Target, Best Buy &amp; Apple
+        </span>
+        <span className="font-medium text-amber-900 underline">View schedule →</span>
+      </a>
+
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {FEATURED_STORES.map((store) => (
           <a

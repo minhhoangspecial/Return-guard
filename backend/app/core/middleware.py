@@ -3,6 +3,8 @@ from fastapi import Request
 
 CSP_HEADER_VALUE = (
     "default-src 'self'; "
+    "script-src 'self' https://static.cloudflareinsights.com; "
+    "connect-src 'self' https://cloudflareinsights.com; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; "
     "frame-ancestors 'none'"

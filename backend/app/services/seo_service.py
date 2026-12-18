@@ -15,8 +15,13 @@ SEO_PAGES: dict[str, tuple[str, str]] = {
     ),
     "/stores": (
         "Store Return Policies & Deadline Calculators – DoReturn",
-        "Compare return windows, electronics exceptions, and free return deadline calculators for Costco, "
-        "Walmart, Amazon, Best Buy, Target, IKEA, Apple, Canadian Tire, and more.",
+        "Compare return windows, electronics exceptions, and free return deadline calculators for 32 major US & "
+        "Canadian stores including Costco, Walmart, Amazon, Best Buy, Target, IKEA, Apple, Lowe's, and Canadian Tire.",
+    ),
+    "/holiday-returns-2026": (
+        "Holiday Return Deadlines 2026–2027 (Amazon, Walmart, Target, Best Buy, Apple) – DoReturn",
+        "Compare extended 2026 Christmas & holiday return deadlines into January 2027 across Amazon, Walmart, Target, "
+        "Best Buy, Apple, Costco, Sephora, and more — and add free calendar reminders.",
     ),
     "/disclaimer": (
         "Disclaimer – DoReturn",
@@ -179,6 +184,17 @@ def build_seo_head(path: str, site_url: str | None = None) -> str:
         extra_ld.append(build_json_ld_faq(list(HOME_FAQS)))
     elif path == "/stores" and resolved_site_url:
         extra_ld.append(build_json_ld_breadcrumbs(resolved_site_url, [("Home", "/"), ("Store Return Policies", "/stores")]))
+    elif path == "/holiday-returns-2026":
+        if resolved_site_url:
+            extra_ld.append(
+                build_json_ld_breadcrumbs(
+                    resolved_site_url,
+                    [("Home", "/"), ("Store Return Policies", "/stores"), ("Holiday Returns 2026–2027", "/holiday-returns-2026")],
+                )
+            )
+        holiday_faqs = [(item["q"], item["a"]) for item in store_guide_service.get_holiday_2026_guide().get("faqs", [])]
+        if holiday_faqs:
+            extra_ld.append(build_json_ld_faq(holiday_faqs))
     return _build_head_tags(
         path=path,
         title=title,
@@ -230,7 +246,8 @@ def _render_home_ssr_body() -> str:
         "<h1>DoReturn — Free Return Deadline Calculator &amp; Receipt Return Tracker</h1>"
         "<p>Take or upload a photo of your receipt, check the store's published return policy and product exceptions, "
         "calculate your exact last day to return, and export free calendar reminders (7, 3, and 1 days before).</p>"
-        '<p><a href="/stores">Browse popular store return policies &amp; calculators</a></p>'
+        '<p><a href="/stores">Browse popular store return policies &amp; calculators</a> · '
+        '<a href="/holiday-returns-2026">Holiday Return Deadlines 2026–2027</a></p>'
         f"<h2>Popular Store Return Policies</h2><ul>{store_links}</ul>"
         f"<h2>Frequently Asked Questions</h2>{faq_html}"
         "</main>"
@@ -308,6 +325,30 @@ def _render_store_guide_ssr_body(guide: dict) -> str:
     )
 
 
+def _render_holiday_2026_ssr_body() -> str:
+    escape = htmllib.escape
+    guide = store_guide_service.get_holiday_2026_guide()
+    rows_html = "".join(
+        f'<li><a href="/stores/{escape(item["slug"])}"><strong>{escape(item["name"])}</strong></a>: '
+        f"{escape(item['purchase_window'])} → <strong>{escape(item['deadline_label'])}</strong>. "
+        f"{escape(item['exceptions'])}</li>"
+        for item in guide.get("stores", [])
+    )
+    faqs_html = "".join(
+        f"<h3>{escape(item['q'])}</h3><p>{escape(item['a'])}</p>"
+        for item in guide.get("faqs", [])
+    )
+    return (
+        "<main>"
+        '<nav><a href="/">Home</a> / <a href="/stores">Store Return Policies</a> / Holiday Returns 2026–2027</nav>'
+        f"<h1>{escape(guide['title'])}</h1>"
+        f"<p>{escape(guide['subtitle'])}</p>"
+        f"<ul>{rows_html}</ul>"
+        f"<h2>Holiday Return Policy FAQ</h2>{faqs_html}"
+        "</main>"
+    )
+
+
 def _inject_into_index_html(head_tags: str, root_fallback_html: str = "") -> str:
     index_file = get_settings().static_dir / "index.html"
     if not index_file.is_file():
@@ -329,6 +370,8 @@ def render_seo_html(path: str) -> str:
         fallback = _render_home_ssr_body()
     elif path == "/stores":
         fallback = _render_stores_directory_ssr_body()
+    elif path == "/holiday-returns-2026":
+        fallback = _render_holiday_2026_ssr_body()
     return _inject_into_index_html(head_tags, fallback)
 
 
@@ -351,7 +394,7 @@ def build_robots_txt(site_url: str | None = None) -> str:
 def list_sitemap_paths() -> list[str]:
     """Return every indexable site path in deterministic order."""
     store_paths = [f"/stores/{guide['slug']}" for guide in store_guide_service.list_store_guides()]
-    return ["/", "/stores", *store_paths, "/disclaimer", "/terms", "/privacy"]
+    return ["/", "/stores", "/holiday-returns-2026", *store_paths, "/disclaimer", "/terms", "/privacy"]
 
 
 def build_sitemap_xml(site_url: str | None = None) -> str:

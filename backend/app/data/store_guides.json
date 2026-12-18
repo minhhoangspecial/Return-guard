@@ -811,5 +811,793 @@
         "a": "Regular markdowns are returnable within 30 days, but items explicitly marked 'Final Sale' cannot be returned."
       }
     ]
+  },
+  {
+    "slug": "lowes",
+    "name": "Lowe's",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Hardware & Home",
+    "summary": "Lowe's offers a 90-day standard return window on most new merchandise, 30 days for TVs, electronics, and outdoor power equipment, and 48 hours for major appliances.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["tv", "electronics", "outdoor power", "water heater", "air conditioner", "paint"],
+          "days": 30,
+          "note": "TVs, electronics, outdoor power equipment, water heaters, air conditioners, and liquid paint typically have a 30-day return window."
+        },
+        {
+          "match": ["major appliances", "refrigerator", "washer", "dryer", "dishwasher", "generator"],
+          "days": 2,
+          "note": "Major appliances, portable generators, and pressure washers must generally be returned or reported within 48 hours (unopened/unused)."
+        },
+        {
+          "match": ["custom", "special order", "gift cards", "final sale"],
+          "days": 0,
+          "note": "Custom blinds, cut items, and installed/used major appliances after 48 hours are non-refundable."
+        }
+      ],
+      "member_note": "MyLowe's Rewards Credit Card and Lowe's commercial/business accounts often extend standard returns up to 365 days.",
+      "conditions": "Bring your receipt or order number and original packaging. Used gas-powered tools must be drained of fuel.",
+      "source_url": "https://www.lowes.com/l/about/return-policy",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Check delivered refrigerators, washers, and ranges immediately—the 48-hour appliance window passes fast.",
+      "Pay with a MyLowe's account linked so receipts are saved automatically."
+    ],
+    "faqs": [
+      {
+        "q": "What is Lowe's return policy for major appliances?",
+        "a": "Major appliances generally must be unopened or reported for defects/damage within 48 hours of delivery or pickup."
+      },
+      {
+        "q": "How long do I have to return regular items to Lowe's?",
+        "a": "Most new, unused merchandise can be returned within 90 days of purchase (or up to 365 days with select Lowe's cards/business accounts)."
+      },
+      {
+        "q": "What is Lowe's return window for outdoor power equipment?",
+        "a": "Outdoor power equipment, TVs, air conditioners, and water heaters generally carry a 30-day return window."
+      }
+    ]
+  },
+  {
+    "slug": "staples",
+    "name": "Staples",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Office & Electronics",
+    "summary": "Staples offers a 30-day return window on general office supplies and a shorter 14-day window on laptops, tablets, phones, and office furniture.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["laptop", "computer", "tablet", "ereader", "cell phone", "furniture", "tech"],
+          "days": 14,
+          "note": "Computers, laptops, tablets, eReaders, phones, technology business machines, and furniture must be returned within 14 days."
+        },
+        {
+          "match": ["opened ink", "toner", "opened software", "digital", "gift cards"],
+          "days": 0,
+          "note": "Opened ink/toner cartridges, opened software, and digital downloads are non-returnable."
+        }
+      ],
+      "member_note": "Staples Easy Rewards / Staples Preferred accounts store receipt lookup details for easier returns.",
+      "conditions": "Devices must be reset with personal data wiped and include all original chargers, manuals, and packaging.",
+      "source_url": "https://www.staples.com/hc?id=5a0b383d-27fb-4345-a999-e3bf0955a306",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Don't miss the 14-day cutoff on laptops, monitors, printers, and desk chairs—set a calendar reminder on purchase day.",
+      "Do not open ink or toner boxes until you double-check your printer model number."
+    ],
+    "faqs": [
+      {
+        "q": "How long do you have to return a laptop or printer to Staples?",
+        "a": "Technology items (laptops, tablets, phones, eReaders) and furniture have a 14-day return window at Staples."
+      },
+      {
+        "q": "Can I return opened ink cartridges to Staples?",
+        "a": "No, opened ink and toner cartridges cannot be returned for a refund unless defective."
+      },
+      {
+        "q": "What is Staples' return window for regular office supplies?",
+        "a": "General office supplies can generally be returned within 30 days of purchase in original packaging with a receipt."
+      }
+    ]
+  },
+  {
+    "slug": "uniqlo",
+    "name": "UNIQLO",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Apparel",
+    "summary": "UNIQLO gives 30 days from the purchase date (in-store) or shipment date (online) to return unworn, unwashed items with original tags attached.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["underwear", "innerwear", "socks", "final sale", "altered"],
+          "days": 0,
+          "note": "Innerwear/underwear, altered items (hemming), and Final Sale merchandise are non-returnable."
+        }
+      ],
+      "member_note": "Mail returns for online UNIQLO orders may deduct a flat return shipping fee; check whether your region allows free in-store returns or exchanges.",
+      "conditions": "Items must be unworn, unwashed, unaltered, and have all original hang tags and packaging intact.",
+      "source_url": "https://faq-us.uniqlo.com/articles/en_US/FAQ/Return-Policy",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Remember that UNIQLO counts its 30-day online window from the shipment date, not delivery date.",
+      "Avoid ordering pant hemming/alterations if you aren't 100% sure on size, because altered items cannot be returned."
+    ],
+    "faqs": [
+      {
+        "q": "How many days do I have to return UNIQLO clothes?",
+        "a": "UNIQLO accepts returns within 30 days from purchase (in-store) or shipment date (online) with tags attached."
+      },
+      {
+        "q": "Can I return hemmed or altered pants to UNIQLO?",
+        "a": "No, altered merchandise is final sale and cannot be returned or exchanged."
+      },
+      {
+        "q": "Can I return UNIQLO online orders to a physical store?",
+        "a": "Return options vary slightly by country (in the US, online orders often return by mail or exchange in-store)—check your packing slip."
+      }
+    ]
+  },
+  {
+    "slug": "nordstrom",
+    "name": "Nordstrom",
+    "region": "US",
+    "default_country": "US",
+    "category": "Department Store",
+    "summary": "Nordstrom has no fixed return deadline and handles returns case-by-case under a fairness policy, while Nordstrom Rack enforces a strict 30-to-40-day window.",
+    "policy": {
+      "default_days": null,
+      "no_time_limit": true,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["nordstrom rack", "rack"],
+          "days": 30,
+          "note": "Nordstrom Rack has a strict 30-day window for in-store purchases and 40 days for online orders."
+        },
+        {
+          "match": ["designer", "fine jewelry", "special occasion"],
+          "days": 30,
+          "note": "Designer goods and special-occasion dresses are evaluated more strictly and generally require original tags/security ribbons intact."
+        },
+        {
+          "match": ["final sale", "altered", "gift cards"],
+          "days": 0,
+          "note": "Final sale items, altered merchandise, and gift cards are non-returnable."
+        }
+      ],
+      "member_note": "The Nordy Club account links your email/phone to orders so proof of purchase is easy to find.",
+      "conditions": "Returns are reviewed case-by-case; keeping tags attached and proof of purchase ensures smooth refunds. Nordstrom Rack follows separate, stricter rules.",
+      "source_url": "https://www.nordstrom.com/browse/customer-service/return-policy",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Don't confuse Nordstrom with Nordstrom Rack—Nordstrom Rack enforces a strict 30-day in-store / 40-day online cutoff.",
+      "Leave designer security tags attached until you are completely sure you're keeping the item."
+    ],
+    "faqs": [
+      {
+        "q": "Does Nordstrom really have no time limit on returns?",
+        "a": "Nordstrom has no fixed deadline and reviews returns on a case-by-case basis, though items should be clean and reasonable."
+      },
+      {
+        "q": "What is Nordstrom Rack's return policy?",
+        "a": "Unlike full-line Nordstrom, Nordstrom Rack gives 30 days for in-store purchases and 40 days for online purchases."
+      },
+      {
+        "q": "Can I return designer items to Nordstrom?",
+        "a": "Yes, provided the item is unworn and all original designer tags and security ribbons remain attached."
+      }
+    ]
+  },
+  {
+    "slug": "kohls",
+    "name": "Kohl's",
+    "region": "US",
+    "default_country": "US",
+    "category": "Department Store",
+    "summary": "Kohl's gives 90 days for most returns (120 days when paid with a Kohl's Card), with a strict 30-day limit on premium electronics and Sephora at Kohl's.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["electronics", "speaker", "smartwatch", "camera", "headphones", "sephora"],
+          "days": 30,
+          "note": "Premium electronics (speakers, smartwatches, cameras, headphones) and Sephora at Kohl's purchases must be returned within 30 days."
+        },
+        {
+          "match": ["kohl's card"],
+          "days": 120,
+          "note": "Most standard items purchased with a Kohl's Card qualify for 120-day returns (excludes 30-day electronics and Sephora)."
+        },
+        {
+          "match": ["gift cards", "final sale"],
+          "days": 0,
+          "note": "Gift cards and final-sale clearance items are non-returnable."
+        }
+      ],
+      "member_note": "If you earned Kohl's Cash on a returned purchase, the value of spent Kohl's Cash may be deducted from your refund.",
+      "conditions": "Bring your receipt, Kohl's Wallet history, or the credit card used for purchase.",
+      "source_url": "https://cs.kohls.com/app/answers/detail/a_id/648",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Remember that Sephora at Kohl's follows Sephora's 30-day window, not Kohl's 90-day standard window.",
+      "Check if you spent Kohl's Cash from the order—returning items can reduce your refund if the bonus was already redeemed."
+    ],
+    "faqs": [
+      {
+        "q": "How long is Kohl's return policy?",
+        "a": "Kohl's gives 90 days for most purchases, or 120 days if purchased using a Kohl's Card."
+      },
+      {
+        "q": "What is Kohl's return window for electronics and Sephora?",
+        "a": "Premium electronics and Sephora at Kohl's items must be returned within 30 days with proof of purchase."
+      },
+      {
+        "q": "Can I return Kohl's items without a receipt?",
+        "a": "Kohl's can often look up purchases via your card or Rewards account; unverified non-receipt returns may receive store credit at the lowest recent price."
+      }
+    ]
+  },
+  {
+    "slug": "macys",
+    "name": "Macy's",
+    "region": "US",
+    "default_country": "US",
+    "category": "Department Store",
+    "summary": "Macy's offers a 30-day return window from purchase or delivery for most items, with a shorter 14-day window for Apple products.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "delivery",
+      "exceptions": [
+        {
+          "match": ["apple", "watch", "smartwatch"],
+          "days": 14,
+          "note": "Apple products sold at Macy's generally have a strict 14-day return window."
+        },
+        {
+          "match": ["last act", "final sale", "personalized", "gift cards"],
+          "days": 0,
+          "note": "Macy's Last Act clearance, Final Sale items, and personalized merchandise cannot be returned."
+        }
+      ],
+      "member_note": "Star Rewards members receive free return shipping on eligible Macys.com orders; non-members may pay a return shipping fee for mail returns.",
+      "conditions": "Items must be in original condition with tags and proof of purchase. Return in-store to avoid mail shipping fees.",
+      "source_url": "https://www.customerservice-macys.com/articles/return-policy",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Watch out for 'Last Act' tags at Macy's—those clearance items are final sale and non-returnable.",
+      "Drop online Macy's returns at a local store instead of mailing them back to skip return shipping fees."
+    ],
+    "faqs": [
+      {
+        "q": "How many days do I have to return an item to Macy's?",
+        "a": "Most Macy's purchases can be returned within 30 days of purchase or delivery (14 days for Apple products)."
+      },
+      {
+        "q": "Can I return Macy's Last Act items?",
+        "a": "No, Last Act and Final Sale items at Macy's cannot be returned or exchanged."
+      },
+      {
+        "q": "Does Macy's charge for mail returns?",
+        "a": "Star Rewards members get free return shipping, while guest mail returns may deduct a return shipping fee (in-store returns are free)."
+      }
+    ]
+  },
+  {
+    "slug": "bath-and-body-works",
+    "name": "Bath & Body Works",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Beauty & Home",
+    "summary": "Bath & Body Works offers a 90-day 100% satisfaction guarantee with receipt for new or gently used candles, soaps, and body care.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["no receipt", "after 90 days"],
+          "days": 90,
+          "note": "Returns after 90 days or without a receipt are limited to merchandise credit at the lowest selling price and subject to ID-tracked limits."
+        },
+        {
+          "match": ["gift cards"],
+          "days": 0,
+          "note": "Gift cards are non-refundable."
+        }
+      ],
+      "member_note": "Mail return shipping is usually paid by the customer unless you return in-store or the item arrived damaged.",
+      "conditions": "Original receipt required for a refund to original payment method within 90 days. Heavily used/empty products may be refused.",
+      "source_url": "https://customercare.bathandbodyworks.com/hc/en-us/articles/4410658725523",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Return within 90 days with your receipt or email confirmation if you want cash/card back rather than store credit.",
+      "Bring online orders back to a physical store to avoid paying return shipping."
+    ],
+    "faqs": [
+      {
+        "q": "Can I return a burned candle to Bath & Body Works?",
+        "a": "Yes, gently used candles and body care can be returned or exchanged within 90 days with a receipt under their satisfaction guarantee."
+      },
+      {
+        "q": "What happens if I return to Bath & Body Works after 90 days?",
+        "a": "Returns after 90 days are treated as no-receipt returns and may only receive merchandise credit at the item's lowest recent price (ID required)."
+      },
+      {
+        "q": "Can I return online Bath & Body Works orders in-store?",
+        "a": "Yes, bring your shipping confirmation email or invoice to any store within 90 days."
+      }
+    ]
+  },
+  {
+    "slug": "wayfair",
+    "name": "Wayfair",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Home & Furniture",
+    "summary": "Wayfair gives 30 days from delivery to return most furniture and home decor (return shipping usually deducted), plus a 100-night trial on eligible mattresses.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "delivery",
+      "exceptions": [
+        {
+          "match": ["mattress"],
+          "days": 100,
+          "note": "Eligible mattresses include a 100-night trial (exchange or refund minus return shipping/pickup fee)."
+        },
+        {
+          "match": ["clearance", "open box", "personalized", "custom", "gift cards", "live plants"],
+          "days": 0,
+          "note": "Open-box deals, clearance, custom/personalized goods, gift cards, and live plants are non-returnable."
+        }
+      ],
+      "member_note": "If an item arrives damaged or defective, report it promptly with photos so Wayfair waives return shipping fees.",
+      "conditions": "Items must be disassembled and placed in original (or similar) packaging. Standard buyer's-remorse returns deduct return shipping from the refund.",
+      "source_url": "https://www.wayfair.com/help/article/return_policy",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Keep the original shipping box for large furniture until you've assembled and checked every part.",
+      "Note that Open Box items on Wayfair are final sale and cannot be returned."
+    ],
+    "faqs": [
+      {
+        "q": "How long is Wayfair's return policy?",
+        "a": "Most Wayfair orders can be returned within 30 days of delivery, with return shipping costs deducted unless the item is damaged or defective."
+      },
+      {
+        "q": "Can I return an Open Box item on Wayfair?",
+        "a": "No, Wayfair Open Box and Clearance items are final sale and non-returnable."
+      },
+      {
+        "q": "Does Wayfair have a mattress trial?",
+        "a": "Yes, most standard mattresses include a 100-night trial (excludes toppers, air mattresses, and open-box mattresses)."
+      }
+    ]
+  },
+  {
+    "slug": "sport-chek",
+    "name": "Sport Chek",
+    "region": "Canada",
+    "default_country": "CA",
+    "category": "Apparel & Sports",
+    "summary": "Sport Chek offers a 30-day full refund window on unused gear with tags and receipt, plus days 31–60 for a merchandise credit card.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["store credit", "exchange"],
+          "days": 60,
+          "note": "Returns made between 31 and 60 days after purchase qualify for a Sport Chek merchandise credit card."
+        },
+        {
+          "match": ["electronics", "fitness tracker", "smartwatch"],
+          "days": 30,
+          "note": "Fitness electronics and wearables generally must be returned within 30 days in unopened or original condition."
+        },
+        {
+          "match": ["undergarments", "mouthguards", "custom", "skates sharpened", "clearance"],
+          "days": 0,
+          "note": "Base-layer underwear, mouthguards, custom/heat-molded or sharpened skates, and final-sale clearance are non-returnable."
+        }
+      ],
+      "member_note": "Link your Triangle Rewards card at checkout so purchases appear in your Triangle account history.",
+      "conditions": "Items must be unused, unwashed, and in original packaging with all tags and receipt.",
+      "source_url": "https://www.sportchek.ca/en/help-desk/returns.html",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Don't get new hockey skates sharpened or heat-molded until you're certain of the fit—altered skates are final sale.",
+      "Return within 30 days if you want money back on your card; days 31–60 only issue store credit."
+    ],
+    "faqs": [
+      {
+        "q": "How long do I have to return items to Sport Chek?",
+        "a": "Sport Chek gives 30 days for a refund to your original payment method, and days 31–60 for a merchandise credit card."
+      },
+      {
+        "q": "Can I return online Sport Chek orders to a store?",
+        "a": "Yes, most eligible online orders can be returned in-store with your order confirmation email."
+      },
+      {
+        "q": "Are sharpened skates returnable at Sport Chek?",
+        "a": "No, skates that have been sharpened, baked/heat-molded, or used on ice cannot be returned."
+      }
+    ]
+  },
+  {
+    "slug": "indigo",
+    "name": "Indigo / Chapters",
+    "region": "Canada",
+    "default_country": "CA",
+    "category": "Books & Lifestyle",
+    "summary": "Indigo offers a 30-day return window for most books, gifts, and lifestyle goods, with extended satisfaction rules on select Guaranteed Great Reads.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["ereader", "kobo", "electronics"],
+          "days": 30,
+          "note": "Kobo eReaders and electronics must generally be unopened or in original packaging with all accessories within 30 days."
+        },
+        {
+          "match": ["ebooks", "digital", "gift cards", "final sale", "plum plus"],
+          "days": 0,
+          "note": "Digital eBooks, gift cards, opened collectibles, and final-sale items cannot be returned."
+        }
+      ],
+      "member_note": "Plum and Plum+ members get free return shipping on eligible online orders and easy receipt lookup.",
+      "conditions": "Items must be in original, unread/unused condition with proof of purchase. Online orders count from shipment date.",
+      "source_url": "https://www.indigo.ca/en-ca/help/returns/",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Return Indigo.ca orders at any Indigo/Chapters store for faster refunds without waiting for mail transit.",
+      "Digital Kobo eBooks are final sale—preview samples before buying."
+    ],
+    "faqs": [
+      {
+        "q": "What is Indigo's return policy?",
+        "a": "Indigo accepts most new, unread books and lifestyle items within 30 days of purchase or shipment with proof of purchase."
+      },
+      {
+        "q": "Can I return an opened Kobo eReader to Indigo?",
+        "a": "Policies vary depending on condition and defect status; keep the original box and packaging intact within the 30-day window."
+      },
+      {
+        "q": "Are Indigo holiday purchases extended?",
+        "a": "Yes, Indigo typically extends return deadlines into January for gifts bought during the November–December holiday period."
+      }
+    ]
+  },
+  {
+    "slug": "home-hardware",
+    "name": "Home Hardware",
+    "region": "Canada",
+    "default_country": "CA",
+    "category": "Hardware & Home",
+    "summary": "Home Hardware offers a 90-day standard return window on regularly stocked, unused merchandise accompanied by the original bill of sale.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["special order", "custom", "tinted paint", "cut lumber", "gift cards"],
+          "days": 0,
+          "note": "Custom/special orders, tinted paint, cut lumber/wire, and gift cards are generally non-returnable."
+        }
+      ],
+      "member_note": "Because Home Hardware locations are independently dealer-owned, return high-value or store-specific items to the store where you bought them.",
+      "conditions": "Merchandise must be regularly stocked, unused, undamaged, and in original packaging with the original bill of sale.",
+      "source_url": "https://www.homehardware.ca/en/returns",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Keep your paper receipt and bring returns back to the exact Home Hardware store where you purchased them, since stores are independently owned.",
+      "Ask the store counter before opening special-order tools or plumbing parts."
+    ],
+    "faqs": [
+      {
+        "q": "How long is Home Hardware's return policy?",
+        "a": "Regularly stocked, unused items can generally be returned within 90 days with the original bill of sale."
+      },
+      {
+        "q": "Can I return a Home Hardware item to a different location?",
+        "a": "Stores are independently dealer-owned, so returning to the original purchase location is strongly recommended."
+      },
+      {
+        "q": "Can I return tinted paint or cut lumber to Home Hardware?",
+        "a": "No, custom-tinted paint, cut lumber, and special-order items are typically final sale."
+      }
+    ]
+  },
+  {
+    "slug": "london-drugs",
+    "name": "London Drugs",
+    "region": "Canada",
+    "default_country": "CA",
+    "category": "Electronics & Pharmacy",
+    "summary": "London Drugs offers a 15-day standard return window with receipt—automatically doubled to 30 days for free LDExtras loyalty members.",
+    "policy": {
+      "default_days": 15,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["ldextras", "member"],
+          "days": 30,
+          "note": "Free LDExtras loyalty members receive an extended 30-day return window on most eligible merchandise."
+        },
+        {
+          "match": ["headphones", "earbuds", "camera", "electronics"],
+          "days": 15,
+          "note": "Certain electronics, headphones, and personal audio items have a strict 15-day or unopened-only policy."
+        },
+        {
+          "match": ["prescriptions", "gift cards", "opened software", "personal care"],
+          "days": 0,
+          "note": "Prescriptions, gift cards, opened software, and opened personal hygiene items are non-returnable."
+        }
+      ],
+      "member_note": "Joining the free LDExtras loyalty program extends your standard return window from 15 days to 30 days.",
+      "conditions": "Original receipt and packaging with all accessories required.",
+      "source_url": "https://www.londondrugs.com/returns-and-exchanges.html",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Always scan your free LDExtras account at checkout—it doubles your return window from 15 to 30 days.",
+      "Do not open earbuds or software unless you are sure they match your device."
+    ],
+    "faqs": [
+      {
+        "q": "How long do you have to return items to London Drugs?",
+        "a": "Standard customers have 15 days with receipt, while free LDExtras members get 30 days on most items."
+      },
+      {
+        "q": "Can I return opened headphones to London Drugs?",
+        "a": "Personal audio and headphones are typically restricted to unopened returns or exchanges if defective—check your receipt."
+      },
+      {
+        "q": "Does LDExtras extend electronics returns?",
+        "a": "LDExtras doubles the general return window to 30 days on most eligible items, though select tech/hygiene categories remain excluded."
+      }
+    ]
+  },
+  {
+    "slug": "rei",
+    "name": "REI",
+    "region": "US",
+    "default_country": "US",
+    "category": "Outdoor & Sports",
+    "summary": "REI offers 1 year (365 days) on most returns for REI Co-op Members and 90 days for non-members, with a strict 90-day limit on outdoor electronics for everyone.",
+    "policy": {
+      "default_days": 90,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["rei member", "co-op member"],
+          "days": 365,
+          "note": "REI Co-op Members have 1 year (365 days) from purchase to return most gear that doesn't satisfy."
+        },
+        {
+          "match": ["electronics", "gps", "watch", "smartwatch", "camera"],
+          "days": 90,
+          "note": "Outdoor electronics (GPS devices, watches, cameras, action cams) have a strict 90-day return limit even for REI Co-op Members."
+        },
+        {
+          "match": ["re/supply", "used gear", "lift tickets", "gift cards"],
+          "days": 0,
+          "note": "Re/Supply used gear, lift tickets, REI memberships, and gift cards are final sale."
+        }
+      ],
+      "member_note": "A one-time REI Co-op Membership unlocks the 1-year return window on non-electronics gear and stores purchase history.",
+      "conditions": "Used gear must be washed/cleaned before returning. REI's guarantee covers satisfaction, not normal wear and tear or misuse.",
+      "source_url": "https://www.rei.com/help/returns",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Remember that GPS watches, bike computers, and cameras at REI only get 90 days—not 1 year.",
+      "Clean muddy hiking boots or jackets before bringing them back to REI, or staff can decline the return."
+    ],
+    "faqs": [
+      {
+        "q": "How long is REI's return policy?",
+        "a": "REI gives 1 year (365 days) for REI Co-op Members and 90 days for non-members on most gear."
+      },
+      {
+        "q": "Does REI's 1-year return policy cover Garmin watches and GPS?",
+        "a": "No, outdoor electronics have a 90-day return limit for everyone, including REI Co-op Members."
+      },
+      {
+        "q": "Can I return Re/Supply used gear to REI?",
+        "a": "No, in-store Re/Supply used gear purchases are final sale."
+      }
+    ]
+  },
+  {
+    "slug": "tj-maxx",
+    "name": "TJ Maxx",
+    "region": "US",
+    "default_country": "US",
+    "category": "Department Store",
+    "summary": "TJ Maxx offers 30 days for in-store returns and 40 days from order date for online purchases (refund to original payment), with store credit for late returns.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["online", "tjmaxx.com"],
+          "days": 40,
+          "note": "Online orders from tjmaxx.com can be returned within 40 days of the order date (free in-store returns or mail with shipping deducted)."
+        },
+        {
+          "match": ["final sale", "opened beauty", "swimwear", "gift cards"],
+          "days": 0,
+          "note": "Opened cosmetics, swimwear without hygiene liners, clearance items marked Final Sale, and gift cards are non-returnable."
+        }
+      ],
+      "member_note": "TJX Rewards / emailed receipts help keep track of proof of purchase, though price tags must remain attached.",
+      "conditions": "Original tags must be attached and items unused. Returns after 30/40 days with a receipt generally receive store credit only.",
+      "source_url": "https://tjmaxx.tjx.com/store/jump/topic/return-policy/2400001",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Return tjmaxx.com online orders at a physical TJ Maxx store to skip the mail return shipping fee.",
+      "Keep all price tickets attached until you're sure—tagless items are usually refused."
+    ],
+    "faqs": [
+      {
+        "q": "How long do I have to return items to TJ Maxx?",
+        "a": "You have 30 days for in-store purchases and 40 days from the order date for online purchases to get a refund to your original payment method."
+      },
+      {
+        "q": "What happens if I return to TJ Maxx after 30 days?",
+        "a": "Returns made after 30 days (with a receipt) are generally refunded via TJ Maxx merchandise store credit."
+      },
+      {
+        "q": "Can I return TJ Maxx items to Marshalls or HomeGoods?",
+        "a": "No, items must be returned to the same store banner where you bought them."
+      }
+    ]
+  },
+  {
+    "slug": "dyson",
+    "name": "Dyson",
+    "region": "US & Canada",
+    "default_country": "US",
+    "category": "Appliances & Beauty",
+    "summary": "Direct purchases from Dyson.com or Dyson.ca carry a 30-day money-back return window from delivery; Dyson items bought at other retailers follow that store's policy.",
+    "policy": {
+      "default_days": 30,
+      "no_time_limit": false,
+      "counted_from": "delivery",
+      "exceptions": [
+        {
+          "match": ["third-party retailer", "costco", "best buy", "target"],
+          "days": null,
+          "note": "Dyson machines bought from Best Buy, Costco, Target, or Amazon must be returned to that retailer under their return window."
+        },
+        {
+          "match": ["refurbished", "final sale", "spare parts"],
+          "days": 0,
+          "note": "Select refurbished deals or final-sale promotions may be non-returnable—check the product page before ordering."
+        }
+      ],
+      "member_note": "Direct Dyson orders usually include free return shipping within the 30-day window after requesting a return label.",
+      "conditions": "Machine must be returned with all attachments, chargers, and accessories in original packaging.",
+      "source_url": "https://www.dyson.com/inside-dyson/terms/return-policy",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Always check where you bought your Dyson: Best Buy gives only 15 days in the US, whereas Costco gives 90 days or more depending on category.",
+      "Register your serial number for warranty separately from your return deadline."
+    ],
+    "faqs": [
+      {
+        "q": "How long is Dyson's return policy?",
+        "a": "Orders bought directly from Dyson.com or Dyson.ca typically have a 30-day money-back guarantee from the delivery date."
+      },
+      {
+        "q": "Can I return a Dyson bought at Best Buy directly to Dyson?",
+        "a": "No, Dyson products purchased from third-party retailers must be returned to that retailer under their return policy."
+      },
+      {
+        "q": "Can I return an opened Dyson Airwrap or vacuum?",
+        "a": "Yes, direct Dyson orders can normally be tried and returned within 30 days as long as all attachments and packaging are included."
+      }
+    ]
+  },
+  {
+    "slug": "chewy",
+    "name": "Chewy",
+    "region": "US",
+    "default_country": "US",
+    "category": "Pet Supplies",
+    "summary": "Chewy offers a 365-day return window with a 100% unconditional satisfaction guarantee on pet food, supplies, and accessories.",
+    "policy": {
+      "default_days": 365,
+      "no_time_limit": false,
+      "counted_from": "purchase",
+      "exceptions": [
+        {
+          "match": ["prescription", "pharmacy", "vet diet"],
+          "days": 365,
+          "note": "Prescription and pharmacy items cannot be returned via self-service—contact Chewy customer care for assistance."
+        },
+        {
+          "match": ["gift cards"],
+          "days": 0,
+          "note": "Chewy eGift cards are non-refundable."
+        }
+      ],
+      "member_note": "Chewy Autoship customers get the same 365-day window and free return labels on eligible items.",
+      "conditions": "Opened bags of pet food and treats are covered within 365 days if your pet doesn't like them.",
+      "source_url": "https://www.chewy.com/app/content/returns",
+      "confidence": "high",
+      "verified_at": "2026-12-17"
+    },
+    "tips": [
+      "Even if your dog or cat rejects an opened bag of food, Chewy's 365-day guarantee covers it—chat with support before throwing it away.",
+      "Track Autoship deliveries so you can skip or return unwanted shipments within the year."
+    ],
+    "faqs": [
+      {
+        "q": "Can I return opened pet food to Chewy?",
+        "a": "Yes, Chewy accepts returns or issues refunds/replacements on opened pet food within 365 days if your pet won't eat it."
+      },
+      {
+        "q": "How long is Chewy's return window?",
+        "a": "Chewy gives 365 days (1 full year) from purchase on most orders."
+      },
+      {
+        "q": "Can I return Chewy pharmacy or prescription items?",
+        "a": "Prescription items can't be mailed back normally, so contact Chewy support directly if there is an issue or your pet's prescription changed."
+      }
+    ]
   }
 ]

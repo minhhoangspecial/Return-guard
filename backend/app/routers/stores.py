@@ -31,6 +31,11 @@ def list_stores():
     return JSONResponse(items, headers=CACHE_HEADERS)
 
 
+@router.get("/holiday-2026")
+def get_holiday_2026():
+    return JSONResponse(store_guide_service.get_holiday_2026_guide(), headers=CACHE_HEADERS)
+
+
 @router.get("/{slug}")
 def get_store(slug: str):
     guide = store_guide_service.get_store_guide_or_raise(slug)

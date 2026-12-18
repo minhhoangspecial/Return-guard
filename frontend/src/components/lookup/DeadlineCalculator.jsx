@@ -7,6 +7,7 @@ import {
   getTodayIso,
   pluralize,
 } from "../../utils/format.js";
+import { downloadDeadlineIcs } from "../../utils/ics.js";
 
 function formatDaysRemaining(daysLeft) {
   if (daysLeft < 0) return "already passed";
@@ -95,13 +96,29 @@ export function DeadlineCalculator({ store, country, options, onTracked }) {
 
       {deadline && (
         <>
-          <button
-            onClick={handleTrackPurchase}
-            disabled={busy}
-            className="mt-3 w-full rounded-xl bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-60 sm:w-auto"
-          >
-            {busy ? "Adding…" : "Track this purchase"}
-          </button>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              onClick={() =>
+                downloadDeadlineIcs({
+                  store,
+                  deadlineIso: deadline,
+                  itemLabel: selectedOption.key ? selectedOption.label : "",
+                })
+              }
+              className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700 sm:w-auto"
+            >
+              Download calendar reminder (.ics)
+            </button>
+            <button
+              type="button"
+              onClick={handleTrackPurchase}
+              disabled={busy}
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 sm:w-auto"
+            >
+              {busy ? "Saving…" : "Save to my tracked list"}
+            </button>
+          </div>
           {message && (
             <p className="mt-2 text-sm text-emerald-700" role="status">
               {message}
