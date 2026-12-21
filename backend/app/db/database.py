@@ -31,6 +31,19 @@ SCHEMA_STATEMENTS = (
         contact TEXT,
         snapshot TEXT
     )""",
+    """CREATE TABLE IF NOT EXISTS page_views(
+        day TEXT NOT NULL,
+        path TEXT NOT NULL,
+        is_bot INTEGER NOT NULL DEFAULT 0,
+        hits INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, path, is_bot)
+    )""",
+    """CREATE TABLE IF NOT EXISTS referrers(
+        day TEXT NOT NULL,
+        host TEXT NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, host)
+    )""",
 )
 
 

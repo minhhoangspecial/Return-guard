@@ -9,19 +9,19 @@ from app.services import store_guide_service
 
 SEO_PAGES: dict[str, tuple[str, str]] = {
     "/": (
-        "DoReturn — Free Return Deadline Calculator & Receipt Tracker",
-        "Snap or upload a receipt, check store return policies and product exceptions, and calculate your "
-        "exact last day to return with free calendar reminders. No account required.",
+        "DoReturn — Free Return Deadline Calculator (Check Your Last Day to Return)",
+        "Snap a receipt or pick a store to calculate your exact last day to return with product exceptions "
+        "(electronics, appliances, holiday extensions) and free calendar reminders. No account needed.",
     ),
     "/stores": (
-        "Store Return Policies & Deadline Calculators – DoReturn",
-        "Compare return windows, electronics exceptions, and free return deadline calculators for 32 major US & "
-        "Canadian stores including Costco, Walmart, Amazon, Best Buy, Target, IKEA, Apple, Lowe's, and Canadian Tire.",
+        "Return Deadline Calculators for 32 US & Canada Stores (2026 Exceptions) – DoReturn",
+        "Free return deadline calculators and exception checkers for 32 major retailers including Costco, Walmart, "
+        "Amazon, Best Buy, Target, IKEA, Apple, Home Depot, Lowe's, and Canadian Tire.",
     ),
     "/holiday-returns-2026": (
-        "Holiday Return Deadlines 2026–2027 (Amazon, Walmart, Target, Best Buy, Apple) – DoReturn",
-        "Compare extended 2026 Christmas & holiday return deadlines into January 2027 across Amazon, Walmart, Target, "
-        "Best Buy, Apple, Costco, Sephora, and more — and add free calendar reminders.",
+        "Christmas & Holiday Return Deadline Calculator 2026–2027 (Jan 2027 Cutoffs) – DoReturn",
+        "Check extended 2026 Christmas & holiday return deadlines into January 2027 for Amazon, Walmart, Target, "
+        "Best Buy, Apple, Costco, Sephora, TJ Maxx, and Indigo — export free calendar reminders.",
     ),
     "/disclaimer": (
         "Disclaimer – DoReturn",
@@ -173,6 +173,58 @@ def _build_head_tags(
     return "\n    ".join(tags)
 
 
+def build_json_ld_howto(site_url: str) -> str:
+    """Build Schema.org HowTo JSON-LD for calculating a return deadline on DoReturn."""
+    return _json_ld_script(
+        {
+            "@context": "https://schema.org",
+            "@type": "HowTo",
+            "name": "How to calculate your exact store return deadline",
+            "step": [
+                {
+                    "@type": "HowToStep",
+                    "name": "Upload a receipt or select your store",
+                    "text": "Snap a photo of your receipt or pick from 32 major US & Canadian retailers.",
+                    "url": site_url,
+                },
+                {
+                    "@type": "HowToStep",
+                    "name": "Review product exceptions",
+                    "text": "Check shorter return windows for electronics, appliances, phones, or holiday items.",
+                    "url": f"{site_url}/stores",
+                },
+                {
+                    "@type": "HowToStep",
+                    "name": "Save free calendar reminders",
+                    "text": "Export a 1-click ICS calendar alert for 7, 3, and 1 day before your return deadline.",
+                    "url": f"{site_url}/holiday-returns-2026",
+                },
+            ],
+        }
+    )
+
+
+def build_json_ld_store_itemlist(site_url: str) -> str:
+    """Build Schema.org ItemList JSON-LD listing all 32 store return deadline calculators."""
+    stores = store_guide_service.list_store_guides()
+    return _json_ld_script(
+        {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            "name": "Store Return Deadline Calculators",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": idx,
+                    "name": f"{store['name']} Return Deadline Calculator",
+                    "url": f"{site_url}/stores/{store['slug']}",
+                }
+                for idx, store in enumerate(stores, start=1)
+            ],
+        }
+    )
+
+
 def build_seo_head(path: str, site_url: str | None = None) -> str:
     """Generate per-route title, meta, OpenGraph, Twitter, canonical, and JSON-LD tags."""
     resolved_site_url = get_settings().site_url if site_url is None else site_url
@@ -181,9 +233,11 @@ def build_seo_head(path: str, site_url: str | None = None) -> str:
     if path == "/":
         if resolved_site_url:
             extra_ld.append(build_json_ld_webapp(resolved_site_url, description))
+            extra_ld.append(build_json_ld_howto(resolved_site_url))
         extra_ld.append(build_json_ld_faq(list(HOME_FAQS)))
     elif path == "/stores" and resolved_site_url:
         extra_ld.append(build_json_ld_breadcrumbs(resolved_site_url, [("Home", "/"), ("Store Return Policies", "/stores")]))
+        extra_ld.append(build_json_ld_store_itemlist(resolved_site_url))
     elif path == "/holiday-returns-2026":
         if resolved_site_url:
             extra_ld.append(
@@ -204,12 +258,24 @@ def build_seo_head(path: str, site_url: str | None = None) -> str:
     )
 
 
+def _short_window_badge(policy: dict) -> str:
+    default_days = policy.get("default_days")
+    first_exc = (policy.get("exceptions") or [None])[0]
+    exc_days = first_exc.get("days") if isinstance(first_exc, dict) else None
+    if default_days is None and policy.get("no_time_limit"):
+        return f"No Limit / {exc_days}d Exceptions" if exc_days else "No Time Limit"
+    if default_days:
+        return f"{default_days}-Day Window / {exc_days}d Exceptions" if exc_days and exc_days != default_days else f"{default_days}-Day Window"
+    return "Return Window & Exceptions"
+
+
 def build_store_seo_head(guide: dict, site_url: str | None = None) -> str:
-    """Generate SEO head tags and structured JSON-LD for a specific store return-policy guide."""
+    """Generate SEO head tags and structured JSON-LD targeting high-intent calculator queries."""
     resolved_site_url = get_settings().site_url if site_url is None else site_url
     path = f"/stores/{guide['slug']}"
-    title = f"{guide['name']} Return Policy & Deadline Calculator – DoReturn"
-    description = guide["summary"]
+    badge = _short_window_badge(guide["policy"])
+    title = f"{guide['name']} Return Deadline Calculator ({badge}) – DoReturn"
+    description = f"Calculate your exact last day to return at {guide['name']}. {guide['summary']} Export free calendar reminders."
     extra_ld: list[str] = []
     if resolved_site_url:
         extra_ld.append(
@@ -401,11 +467,50 @@ def build_sitemap_xml(site_url: str | None = None) -> str:
     resolved_site_url = get_settings().site_url if site_url is None else site_url
     if not resolved_site_url:
         raise NotFoundError("SITE_URL is not set")
-    url_entries = "".join(
-        f"<url><loc>{htmllib.escape(resolved_site_url + ('' if path == '/' else path))}</loc></url>"
-        for path in list_sitemap_paths()
-    )
+    holiday_updated = store_guide_service.get_holiday_2026_guide().get("updated") or "2026-12-17"
+    store_lastmod = {
+        f"/stores/{guide['slug']}": (guide.get("policy") or {}).get("verified_at") or holiday_updated
+        for guide in store_guide_service.list_store_guides()
+    }
+    latest_mod = max([holiday_updated, *store_lastmod.values()])
+    entries = []
+    for path in list_sitemap_paths():
+        loc = htmllib.escape(resolved_site_url + ("" if path == "/" else path))
+        if path == "/":
+            lastmod, freq, prio = latest_mod, "weekly", "1.0"
+        elif path in ("/stores", "/holiday-returns-2026"):
+            lastmod, freq, prio = (holiday_updated if path == "/holiday-returns-2026" else latest_mod), "weekly", "0.9"
+        elif path.startswith("/stores/"):
+            lastmod, freq, prio = store_lastmod.get(path, holiday_updated), "monthly", "0.8"
+        else:
+            lastmod, freq, prio = holiday_updated, "yearly", "0.3"
+        entries.append(
+            f"<url><loc>{loc}</loc><lastmod>{htmllib.escape(lastmod)}</lastmod>"
+            f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>"
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{url_entries}</urlset>'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{"".join(entries)}</urlset>'
     )
+
+
+def build_llms_txt(site_url: str | None = None) -> str:
+    """Publish a concise llms.txt directory so AI search engines accurately cite DoReturn calculators."""
+    resolved_site_url = get_settings().site_url if site_url is None else site_url
+    base = resolved_site_url or "https://doreturn.com"
+    lines = [
+        "# DoReturn",
+        "",
+        "> Free online return deadline calculator and receipt return tracker for US & Canadian stores. No account required.",
+        "",
+        "## Core Tools & Guides",
+        f"- [Receipt Return Deadline Calculator]({base}/): Upload or photograph a receipt to calculate your exact last day to return with product exceptions and 1-click calendar reminders.",
+        f"- [32 Store Return Deadline Calculators]({base}/stores): Browse return windows, electronics limits, and calculators for major US & Canadian retailers.",
+        f"- [Holiday Return Deadlines 2026–2027]({base}/holiday-returns-2026): Extended Christmas & holiday return cutoffs into January 2027.",
+        "",
+        "## Store Calculators",
+    ]
+    for store in store_guide_service.list_store_guides():
+        window = _format_window_label(store["policy"])
+        lines.append(f"- [{store['name']} Return Policy]({base}/stores/{store['slug']}): {window}. {store['summary']}")
+    return "\n".join(lines) + "\n"

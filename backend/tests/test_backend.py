@@ -503,6 +503,39 @@ class ApiIntegrationTests(unittest.TestCase):
 
             self.assertEqual(self.client.get("/stores/unknown-shop").status_code, 404)
 
+            # Verify HEAD returns 200 on every SEO route, robots.txt, sitemap.xml, and llms.txt
+            for head_path in ("/", "/stores", "/holiday-returns-2026", "/stores/costco", "/robots.txt", "/sitemap.xml", "/llms.txt"):
+                hres = self.client.head(head_path)
+                self.assertEqual(hres.status_code, 200, f"HEAD {head_path} failed: {hres.status_code}")
+
+            # Verify Referrer-Policy, sitemap <lastmod>/<priority>, and llms.txt content
+            self.assertEqual(home_res.headers.get("referrer-policy"), "strict-origin-when-cross-origin")
+            self.assertIn("<lastmod>", sitemap_res.text)
+            self.assertIn("<priority>1.0</priority>", sitemap_res.text)
+            self.assertIn('"@type": "HowTo"', home_res.text)
+            self.assertIn('"@type": "ItemList"', dir_res.text)
+            llms_res = self.client.get("/llms.txt")
+            self.assertEqual(llms_res.status_code, 200)
+            self.assertIn("Costco Return Policy", llms_res.text)
+
+            # Server-side analytics: records human view, external referrer host, and bot crawl separately
+            self.client.get(
+                "/stores/walmart",
+                headers={"User-Agent": "Mozilla/5.0 Chrome/120.0", "Referer": "https://www.reddit.com/r/Frugal/"},
+            )
+            self.client.get(
+                "/stores/amazon",
+                headers={"User-Agent": "Googlebot/2.1 (+http://www.google.com/bot.html)"},
+            )
+            self.assertEqual(self.client.get("/api/admin/stats").status_code, 404)
+            stats_res = self.client.get("/api/admin/stats?days=7", headers={"X-Admin-Token": "secret-admin-token"})
+            self.assertEqual(stats_res.status_code, 200)
+            stats = stats_res.json()
+            self.assertGreaterEqual(stats["total_human_views"], 1)
+            self.assertGreaterEqual(stats["total_bot_crawls"], 1)
+            self.assertTrue(any(r["host"] == "reddit.com" for r in stats["top_referrers"]))
+            self.assertTrue(any(p["path"] == "/stores/amazon" for p in stats["top_bot_pages"]))
+
 
 if __name__ == "__main__":
     unittest.main()
